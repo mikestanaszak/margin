@@ -65,10 +65,10 @@ afterEach(() => {
   views.splice(0).forEach((view) => view.destroy());
 });
 
-async function languageCompletions(doc: string) {
+async function languageCompletions(doc: string, explicit = true) {
   const state = EditorState.create({ doc });
   return await codeFenceLanguageCompletions(
-    new CompletionContext(state, doc.length, true),
+    new CompletionContext(state, doc.length, explicit),
   );
 }
 
@@ -104,6 +104,23 @@ describe("code-fence language autocomplete", () => {
     "    ```typescript",
   ])("does not suggest languages outside a fence language position: %j", async (doc) => {
     expect(await languageCompletions(doc)).toBeNull();
+  });
+
+  it("does not offer a language on a closing fence", async () => {
+    expect(await languageCompletions("```ts\nconst a = 1;\n```")).toBeNull();
+    expect(
+      await languageCompletions("```ts\nconst a = 1;\n```", false),
+    ).toBeNull();
+  });
+
+  it("does not offer a language on a backtick fence inside a tilde block", async () => {
+    expect(await languageCompletions("~~~\n```ty")).toBeNull();
+  });
+
+  it("waits for a letter before opening the list while typing", async () => {
+    expect(await languageCompletions("```", false)).toBeNull();
+    expect(await languageCompletions("```t", false)).not.toBeNull();
+    expect(await languageCompletions("Intro\n\n```", true)).not.toBeNull();
   });
 
   it("dismisses language completion and indents when Tab is pressed", async () => {

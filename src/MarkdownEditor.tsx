@@ -151,6 +151,13 @@ export const codeFenceLanguageCompletions: CompletionSource = (context) => {
   const beforeCursor = line.text.slice(0, context.pos - line.from);
   const match = /^(?: {0,3})```([^\s`]*)$/.exec(beforeCursor);
   if (!match) return null;
+  // Wait for a letter before opening the list, unless asked for explicitly.
+  if (!match[1] && !context.explicit) return null;
+  // Only an opening fence takes a language. A closing fence, or a fence
+  // inside another block, must not offer one: Enter would accept it.
+  const lines = context.state.doc.toString().split("\n");
+  lines[line.number - 1] = beforeCursor;
+  if (scanFences(lines)[line.number - 1] !== "open") return null;
 
   return {
     from: context.pos - match[1].length,
