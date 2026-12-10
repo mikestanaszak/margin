@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   applyStoredAppearance,
+  loadPalette,
   loadTheme,
+  paletteOptions,
+  paletteStorageKey,
   storeAppearance,
   themeStorageKey,
 } from "./appearance";
-import { paletteStorageKey } from "./theme-palettes";
 
 afterEach(() => {
   localStorage.clear();
@@ -27,5 +29,17 @@ describe("shared appearance preferences", () => {
     applyStoredAppearance();
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(document.documentElement.dataset.palette).toBe("paper");
+  });
+});
+
+describe("palette preferences", () => {
+  it("falls back to Mint for absent or invalid saved palettes", () => {
+    expect(loadPalette(null)).toBe("mint");
+    expect(loadPalette("violet")).toBe("mint");
+  });
+
+  it("accepts each shipped palette", () => {
+    expect(loadPalette("paper")).toBe("paper");
+    expect(paletteOptions.map(({ id }) => id)).toEqual(["ink", "mint", "linen", "paper"]);
   });
 });

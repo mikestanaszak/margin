@@ -10,7 +10,7 @@ body.capture-window-body #root {
 
 body.capture-window-body {
   margin: 0;
-  color: var(--text, #242722);
+  color: var(--text);
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 

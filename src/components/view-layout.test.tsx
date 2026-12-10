@@ -20,41 +20,24 @@ describe("view controls", () => {
 
 describe("resizable split view", () => {
   it("resizes from the keyboard and persists the chosen ratio", () => {
-    const onRatioChange = vi.fn();
-    render(
-      <ResizableSplit
-        left={<p>Editor</p>}
-        right={<p>Preview</p>}
-        initialRatio={0.4}
-        persistenceKey="test.split"
-        onRatioChange={onRatioChange}
-      />,
-    );
+    render(<ResizableSplit left={<p>Editor</p>} right={<p>Preview</p>} persistenceKey="test.split" />);
     const divider = screen.getByRole("separator", { name: "Resize left and right panes" });
-    expect(divider).toHaveAttribute("aria-valuenow", "40");
+    expect(divider).toHaveAttribute("aria-valuenow", "50");
     fireEvent.keyDown(divider, { key: "ArrowRight" });
-    expect(onRatioChange).toHaveBeenLastCalledWith(0.42);
-    expect(localStorage.getItem("test.split")).toBe("0.42");
+    expect(localStorage.getItem("test.split")).toBe("0.52");
     fireEvent.keyDown(divider, { key: "ArrowLeft", shiftKey: true });
-    expect(onRatioChange).toHaveBeenLastCalledWith(0.32);
+    expect(localStorage.getItem("test.split")).toBe("0.42");
+    expect(divider).toHaveAttribute("aria-valuenow", "42");
   });
 
   it("restores a saved ratio and supports Home and End", () => {
     localStorage.setItem("test.split", "0.7");
-    const onRatioChange = vi.fn();
-    render(
-      <ResizableSplit
-        left="Editor"
-        right="Preview"
-        persistenceKey="test.split"
-        onRatioChange={onRatioChange}
-      />,
-    );
+    render(<ResizableSplit left="Editor" right="Preview" persistenceKey="test.split" />);
     const divider = screen.getByRole("separator");
     expect(divider).toHaveAttribute("aria-valuenow", "70");
     fireEvent.keyDown(divider, { key: "Home" });
-    expect(onRatioChange).toHaveBeenLastCalledWith(0);
+    expect(localStorage.getItem("test.split")).toBe("0");
     fireEvent.keyDown(divider, { key: "End" });
-    expect(onRatioChange).toHaveBeenLastCalledWith(1);
+    expect(localStorage.getItem("test.split")).toBe("1");
   });
 });
