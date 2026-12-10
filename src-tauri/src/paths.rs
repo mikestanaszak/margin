@@ -4,6 +4,13 @@ use std::{
 };
 use unicode_normalization::UnicodeNormalization;
 
+/// Margin's own folder inside a library; it is never indexed as notes.
+pub(crate) const INTERNAL_FOLDER: &str = ".markdown-notes";
+
+pub(crate) fn trash_folder(library: &Path) -> PathBuf {
+    library.join(INTERNAL_FOLDER).join("trash")
+}
+
 pub(crate) fn is_markdown_path(path: &Path) -> bool {
     path.extension().is_some_and(|extension| {
         extension.eq_ignore_ascii_case("md") || extension.eq_ignore_ascii_case("markdown")
