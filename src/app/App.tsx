@@ -15,11 +15,15 @@ import { check } from "@tauri-apps/plugin-updater";
 import { listen } from "@tauri-apps/api/event";
 import { EditorView } from "@codemirror/view";
 import {
+  applyHeading,
   insertImage,
+  insertLink,
   MarkdownEditor,
+  wrapSelection,
   type EditorLink,
   type MarkdownEditorHandle,
 } from "../MarkdownEditor";
+import { isMac } from "../platform";
 import {
   noteForMarkdownLink,
   noteForWikiTitle,
@@ -161,6 +165,28 @@ function keepCaretInView(view: EditorView) {
   view.dispatch({ selection: { anchor: line.from } });
 }
 /** Daily imports are only accepted from the library's top-level Daily folder. */
+const modKey = isMac ? "⌘" : "Ctrl+";
+// Formatting lives in the top bar rather than a pop-up over the selection.
+const formatTools: {
+  label: string;
+  title: string;
+  run: (view: EditorView) => boolean;
+}[] = [
+  { label: "H2", title: "Heading 2", run: (view) => applyHeading(view, 2) },
+  { label: "H3", title: "Heading 3", run: (view) => applyHeading(view, 3) },
+  {
+    label: "B",
+    title: `Bold (${modKey}B)`,
+    run: (view) => wrapSelection(view, "**"),
+  },
+  {
+    label: "I",
+    title: `Italic (${modKey}I)`,
+    run: (view) => wrapSelection(view, "*"),
+  },
+  { label: "Link", title: `Link (${modKey}K)`, run: insertLink },
+];
+
 function isDailyFolder(folder: string) {
   return inFolder(folder, "Daily");
 }
@@ -1956,6 +1982,29 @@ export function App() {
                     role="toolbar"
                     aria-label="Editor tools"
                   >
+                    {isManagedNote &&
+                      formatTools.map(({ label, title, run }) => (
+                        <button
+                          key={title}
+                          className="format-tool"
+                          type="button"
+                          title={title}
+                          aria-label={title}
+                          // Keep the editor's selection and focus.
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => {
+                            const view = editor.current?.getView();
+                            if (!view) return;
+                            run(view);
+                            view.focus();
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    {isManagedNote && (
+                      <span className="editor-tools-divider" aria-hidden="true" />
+                    )}
                     <button
                       className="insert-table"
                       type="button"

@@ -470,7 +470,7 @@ describe("Markdown editor formatting", () => {
     expect(onImageFile).toHaveBeenCalledWith(image, "paste");
   });
 
-  it("keeps Image out of the selection toolbar", async () => {
+  it("does not pop up a toolbar over selected text", async () => {
     const editorRef = createRef<MarkdownEditorHandle>();
     const { container } = render(
       createElement(MarkdownEditor, {
@@ -480,33 +480,14 @@ describe("Markdown editor formatting", () => {
         onChange: vi.fn(),
       }),
     );
-
-    const host = container.querySelector<HTMLElement>("[data-note-path='editable.md']");
     const view = editorRef.current?.getView();
-    expect(host).not.toBeNull();
-    expect(view).toBeDefined();
-    vi.spyOn(host!, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(0, 0, 400, 200),
-    );
-    vi.spyOn(view!, "coordsAtPos").mockReturnValue({
-      top: 60,
-      bottom: 72,
-      left: 180,
-      right: 190,
-    });
 
     act(() => {
       view?.focus();
       view?.dispatch({ selection: { anchor: 0, head: 6 } });
     });
 
-    await waitFor(() =>
-      expect(container.querySelector(".markdown-editor-toolbar")).not.toBeNull(),
-    );
-    const buttons = Array.from(
-      container.querySelectorAll<HTMLButtonElement>(".markdown-editor-toolbar button"),
-    );
-    expect(buttons.some((button) => button.textContent === "Image")).toBe(false);
+    expect(container.querySelector("[role='toolbar']")).toBeNull();
   });
 });
 

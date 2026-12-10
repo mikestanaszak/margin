@@ -3,7 +3,6 @@ import {
   useImperativeHandle,
   useLayoutEffect,
   useRef,
-  useState,
   type CSSProperties,
 } from "react";
 import {
@@ -856,10 +855,6 @@ export const MarkdownEditor = forwardRef<
   const onFollowLinkRef = useRef(onFollowLink);
   const applyingControlledValueRef = useRef(false);
   const restoreFrameRef = useRef<number | null>(null);
-  const [toolbarPosition, setToolbarPosition] = useState<{
-    left: number;
-    top: number;
-  } | null>(null);
 
   onChangeRef.current = onChange;
   onBlurRef.current = onBlur;
@@ -882,32 +877,6 @@ export const MarkdownEditor = forwardRef<
   useLayoutEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const toolbarWidth = 200;
-    const updateToolbarPosition = (view: EditorView) => {
-      const selection = view.state.selection.main;
-      // Search and other panels also move the selection; the toolbar is
-      // only for text the writer selected in the editor itself.
-      if (selection.empty || readOnly || !view.hasFocus)
-        return setToolbarPosition(null);
-      const coordinates = view.coordsAtPos(selection.to);
-      const bounds = host.getBoundingClientRect();
-      const top = coordinates ? coordinates.top - bounds.top : -1;
-      // Hide rather than float over unrelated text once the selection
-      // scrolls out of view.
-      if (!coordinates || !bounds.width || top < 0 || top > bounds.height)
-        return setToolbarPosition(null);
-      setToolbarPosition({
-        left: Math.max(
-          8,
-          Math.min(
-            bounds.width - toolbarWidth - 8,
-            coordinates.left - bounds.left - 82,
-          ),
-        ),
-        top: Math.max(8, top - 46),
-      });
-    };
-
     const extensions: Extension[] = [
       markdown(),
       syntaxHighlighting(markdownHighlightStyle),
@@ -936,8 +905,6 @@ export const MarkdownEditor = forwardRef<
         if (update.docChanged && !applyingControlledValueRef.current) {
           onChangeRef.current(update.state.doc.toString());
         }
-        if (update.selectionSet || update.docChanged)
-          updateToolbarPosition(update.view);
       }),
       EditorView.domEventHandlers({
         mousedown: (event, view) => {
@@ -955,12 +922,7 @@ export const MarkdownEditor = forwardRef<
           follow(link);
           return true;
         },
-        focus: (_event, view) => {
-          updateToolbarPosition(view);
-          return false;
-        },
         blur: () => {
-          setToolbarPosition(null);
           onBlurRef.current?.();
           return false;
         },
@@ -1033,14 +995,6 @@ export const MarkdownEditor = forwardRef<
       }),
     });
     viewRef.current = view;
-    let scrollFrame = 0;
-    const followScroll = () => {
-      window.cancelAnimationFrame(scrollFrame);
-      scrollFrame = window.requestAnimationFrame(() =>
-        updateToolbarPosition(view),
-      );
-    };
-    view.scrollDOM.addEventListener("scroll", followScroll, { passive: true });
 
     restoreFrameRef.current = window.requestAnimationFrame(() => {
       view.scrollDOM.scrollTop = saved?.scrollTop ?? 0;
@@ -1051,8 +1005,6 @@ export const MarkdownEditor = forwardRef<
       if (restoreFrameRef.current !== null) {
         window.cancelAnimationFrame(restoreFrameRef.current);
       }
-      window.cancelAnimationFrame(scrollFrame);
-      view.scrollDOM.removeEventListener("scroll", followScroll);
       saveViewState(notePathRef.current, view);
       view.destroy();
       viewRef.current = null;
@@ -1100,58 +1052,7 @@ export const MarkdownEditor = forwardRef<
       className={className}
       style={{ minHeight: 0, ...style }}
       data-note-path={notePath}
-    >
-      {!readOnly && toolbarPosition && (
-        <div
-          className="markdown-editor-toolbar"
-          style={toolbarPosition}
-          role="toolbar"
-          aria-label="Format selected text"
-          onMouseDown={(event) => event.preventDefault()}
-        >
-          <button
-            type="button"
-            title="Heading 2"
-            onClick={() => viewRef.current && applyHeading(viewRef.current, 2)}
-          >
-            H2
-          </button>
-          <button
-            type="button"
-            title="Heading 3"
-            onClick={() => viewRef.current && applyHeading(viewRef.current, 3)}
-          >
-            H3
-          </button>
-          <span aria-hidden="true" />
-          <button
-            type="button"
-            title="Bold"
-            onClick={() =>
-              viewRef.current && wrapSelection(viewRef.current, "**")
-            }
-          >
-            B
-          </button>
-          <button
-            type="button"
-            title="Italic"
-            onClick={() =>
-              viewRef.current && wrapSelection(viewRef.current, "*")
-            }
-          >
-            I
-          </button>
-          <button
-            type="button"
-            title="Link"
-            onClick={() => viewRef.current && insertLink(viewRef.current)}
-          >
-            ↗
-          </button>
-        </div>
-      )}
-    </div>
+    />
   );
 });
 

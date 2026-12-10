@@ -1048,7 +1048,7 @@ describe("navigation structures and safety dialogs", () => {
     }
   });
 
-  it("keeps Image beside Table in the persistent top edit bar", async () => {
+  it("keeps formatting, Table, and Image in the persistent top edit bar", async () => {
     invoke.mockImplementation((command: string) =>
       Promise.resolve(
         command === "load_selected_library"
@@ -1087,6 +1087,22 @@ describe("navigation structures and safety dialogs", () => {
       const buttons = Array.from(tools.querySelectorAll("button"));
       const tableIndex = buttons.findIndex((button) => button.textContent === "Table");
       expect(buttons[tableIndex + 1]).toHaveTextContent("Image");
+      expect(buttons.map((button) => button.textContent).slice(0, 5)).toEqual([
+        "H2",
+        "H3",
+        "B",
+        "I",
+        "Link",
+      ]);
+
+      const view = EditorView.findFromDOM(
+        container.querySelector<HTMLElement>(".cm-editor")!,
+      )!;
+      act(() => {
+        view.dispatch({ selection: { anchor: 2, head: 9 } });
+      });
+      fireEvent.click(screen.getByRole("button", { name: /^Bold/ }));
+      expect(view.state.doc.toString()).toBe("# **Project** Alpha\n");
     } finally {
       invoke.mockImplementation((command: string) =>
         Promise.resolve(
