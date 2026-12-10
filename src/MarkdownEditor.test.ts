@@ -65,10 +65,10 @@ afterEach(() => {
   views.splice(0).forEach((view) => view.destroy());
 });
 
-async function languageCompletions(doc: string) {
+async function languageCompletions(doc: string, explicit = true) {
   const state = EditorState.create({ doc });
   return await codeFenceLanguageCompletions(
-    new CompletionContext(state, doc.length, true),
+    new CompletionContext(state, doc.length, explicit),
   );
 }
 
@@ -104,6 +104,23 @@ describe("code-fence language autocomplete", () => {
     "    ```typescript",
   ])("does not suggest languages outside a fence language position: %j", async (doc) => {
     expect(await languageCompletions(doc)).toBeNull();
+  });
+
+  it("does not offer a language on a closing fence", async () => {
+    expect(await languageCompletions("```ts\nconst a = 1;\n```")).toBeNull();
+    expect(
+      await languageCompletions("```ts\nconst a = 1;\n```", false),
+    ).toBeNull();
+  });
+
+  it("does not offer a language on a backtick fence inside a tilde block", async () => {
+    expect(await languageCompletions("~~~\n```ty")).toBeNull();
+  });
+
+  it("waits for a letter before opening the list while typing", async () => {
+    expect(await languageCompletions("```", false)).toBeNull();
+    expect(await languageCompletions("```t", false)).not.toBeNull();
+    expect(await languageCompletions("Intro\n\n```", true)).not.toBeNull();
   });
 
   it("dismisses language completion and indents when Tab is pressed", async () => {
@@ -453,7 +470,7 @@ describe("Markdown editor formatting", () => {
     expect(onImageFile).toHaveBeenCalledWith(image, "paste");
   });
 
-  it("keeps Image out of the selection toolbar", async () => {
+  it("does not pop up a toolbar over selected text", async () => {
     const editorRef = createRef<MarkdownEditorHandle>();
     const { container } = render(
       createElement(MarkdownEditor, {
@@ -463,33 +480,14 @@ describe("Markdown editor formatting", () => {
         onChange: vi.fn(),
       }),
     );
-
-    const host = container.querySelector<HTMLElement>("[data-note-path='editable.md']");
     const view = editorRef.current?.getView();
-    expect(host).not.toBeNull();
-    expect(view).toBeDefined();
-    vi.spyOn(host!, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(0, 0, 400, 200),
-    );
-    vi.spyOn(view!, "coordsAtPos").mockReturnValue({
-      top: 60,
-      bottom: 72,
-      left: 180,
-      right: 190,
-    });
 
     act(() => {
       view?.focus();
       view?.dispatch({ selection: { anchor: 0, head: 6 } });
     });
 
-    await waitFor(() =>
-      expect(container.querySelector(".markdown-editor-toolbar")).not.toBeNull(),
-    );
-    const buttons = Array.from(
-      container.querySelectorAll<HTMLButtonElement>(".markdown-editor-toolbar button"),
-    );
-    expect(buttons.some((button) => button.textContent === "Image")).toBe(false);
+    expect(container.querySelector("[role='toolbar']")).toBeNull();
   });
 });
 

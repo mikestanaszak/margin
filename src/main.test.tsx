@@ -1048,7 +1048,7 @@ describe("navigation structures and safety dialogs", () => {
     }
   });
 
-  it("keeps Image beside Table in the persistent top edit bar", async () => {
+  it("keeps formatting, Table, and Image in the persistent top edit bar", async () => {
     invoke.mockImplementation((command: string) =>
       Promise.resolve(
         command === "load_selected_library"
@@ -1087,6 +1087,22 @@ describe("navigation structures and safety dialogs", () => {
       const buttons = Array.from(tools.querySelectorAll("button"));
       const tableIndex = buttons.findIndex((button) => button.textContent === "Table");
       expect(buttons[tableIndex + 1]).toHaveTextContent("Image");
+      expect(buttons.map((button) => button.textContent).slice(0, 5)).toEqual([
+        "H2",
+        "H3",
+        "B",
+        "I",
+        "Link",
+      ]);
+
+      const view = EditorView.findFromDOM(
+        container.querySelector<HTMLElement>(".cm-editor")!,
+      )!;
+      act(() => {
+        view.dispatch({ selection: { anchor: 2, head: 9 } });
+      });
+      fireEvent.click(screen.getByRole("button", { name: /^Bold/ }));
+      expect(view.state.doc.toString()).toBe("# **Project** Alpha\n");
     } finally {
       invoke.mockImplementation((command: string) =>
         Promise.resolve(
@@ -1727,6 +1743,79 @@ describe("save-aware quit", () => {
   };
 
   beforeEach(restoreDefaultInvoke);
+
+  it("does not report its own in-flight save as an outside change", async () => {
+    let resolveSave: (value: unknown) => void = () => undefined;
+    const pendingSave = new Promise((resolve) => {
+      resolveSave = resolve;
+    });
+    const written = {
+      ...documents.get(notes[0].path)!,
+      body: "# Project Alpha\n\n- [x] Task",
+      revision: "project-written",
+    };
+    let saveStarted = false;
+    let readsDuringSave = 0;
+    invoke.mockImplementation(
+      ((command: string, args?: unknown) => {
+        const payload = args as { path?: string } | undefined;
+        if (command === "load_selected_library") return Promise.resolve("C:/Notes");
+        if (command === "load_library_snapshot")
+          return Promise.resolve({
+            notes,
+            folders: ["Work", "Personal"],
+            trash: [],
+            warnings: [],
+          });
+        if (command === "read_note") {
+          // The save has already written the file but not yet returned.
+          if (saveStarted) {
+            readsDuringSave += 1;
+            return Promise.resolve(written);
+          }
+          return Promise.resolve(documents.get(payload?.path || ""));
+        }
+        if (command === "save_note") {
+          saveStarted = true;
+          return pendingSave;
+        }
+        if (
+          command === "take_opened_markdown_files" ||
+          command === "find_backlinks"
+        )
+          return Promise.resolve([]);
+        return Promise.resolve(undefined);
+      }) as never,
+    );
+
+    try {
+      render(<App />);
+      const projectButton = (await screen.findAllByRole("button", {
+        name: /Project Alpha/,
+      })).find((button) => button.classList.contains("nr-note-main"));
+      fireEvent.click(projectButton!);
+      fireEvent.click(await screen.findByRole("checkbox"));
+      fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+      await waitFor(() => expect(saveStarted).toBe(true));
+
+      // Let the 2.5 s external-change check run while the save is pending.
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      expect(readsDuringSave).toBe(0);
+      expect(
+        screen.queryByText("This note changed outside the app"),
+      ).not.toBeInTheDocument();
+
+      await act(async () => {
+        resolveSave({ status: "saved", note: written });
+        await pendingSave;
+      });
+      expect(
+        screen.queryByText("This note changed outside the app"),
+      ).not.toBeInTheDocument();
+    } finally {
+      restoreDefaultInvoke();
+    }
+  }, 10000);
 
   it("enqueues the dirty note and awaits every save queue before completing quit", async () => {
     let resolveFirst: (value: unknown) => void = () => undefined;

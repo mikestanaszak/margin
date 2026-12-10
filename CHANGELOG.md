@@ -2,6 +2,18 @@
 
 All notable user-facing changes to Margin are documented here.
 
+## Unreleased
+
+### Changed
+
+- Heading, bold, italic, and link buttons sit in the top edit bar beside Table and Image instead of popping up over selected text.
+- The code-language list waits for the first letter after an opening fence; Ctrl+Space still opens it on a bare fence.
+
+### Fixed
+
+- Typing a closing code fence no longer opens the language list, so Enter no longer turns the closing fence into a new opening one.
+- Autosave no longer shows a false "This note changed outside the app" dialog while you keep typing.
+
 ## 0.6.0 — 2026-11-10
 
 ### Added
