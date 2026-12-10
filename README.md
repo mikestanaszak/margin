@@ -50,7 +50,7 @@ Notes can also be opened from their file manager. A Markdown file already in the
 
 ### Editing and preview
 
-- The top Edit bar inserts headings, emphasis, links, tables, and images. Select text for the smaller contextual formatting controls.
+- The top Edit bar inserts headings, emphasis, links, tables, and images.
 - **Cmd/Ctrl+F** finds and replaces in the note. **Cmd/Ctrl+Enter** toggles the task checkbox on the current lines, and **Cmd/Ctrl+click** follows a link from the editor. Typing `[[` suggests note titles.
 - Lists continue on Enter; Enter on an empty item ends the list. Pressing Enter after an opening code fence adds its closing fence.
 - Start typing a language after an opening `` ``` `` fence to choose one from the list. Press Enter to accept the highlighted language; Tab dismisses the list and indents the fence. The list includes Highlight.js languages and common aliases, but custom identifiers still work.
@@ -117,9 +117,9 @@ The shortcut list is configurable in Settings.
 
 ## Privacy and safety
 
-Margin stores your writing as ordinary UTF-8 `.md` files with optional YAML front matter in the library you choose. Version 0.6.0 does not add a database, account, migration, or proprietary note format. Margin checks for signed updates and verifies manual downloads against the release checksum manifest before installation. For safety, Margin does not follow symlinks inside a library; select the real notes folder and keep linked files as normal external files.
+Margin stores your writing as ordinary UTF-8 `.md` files with optional YAML front matter in the library you choose. Version 0.6.1 does not add a database, account, migration, or proprietary note format. Margin checks for signed updates and verifies manual downloads against the release checksum manifest before installation. For safety, Margin does not follow symlinks inside a library; select the real notes folder and keep linked files as normal external files.
 
-AI integrations, Git history, importers, graph views, synchronization, unresolved-link note creation, tag editing, and tag filtering remain future work and are not part of 0.6.0.
+AI integrations, Git history, importers, graph views, synchronization, unresolved-link note creation, tag editing, and tag filtering remain future work and are not part of 0.6.1.
 
 ## Build from source
 
