@@ -718,19 +718,19 @@ export function App() {
       const currentNote = noteRef.current;
       const currentBaseline = baseline.current;
       if (!library || !currentNote || !currentBaseline) return;
-      await refresh(library);
-      if (
+      // While Margin is saving this note, a new revision on disk is most
+      // likely our own write landing before the save reports back. Treating
+      // it as an outside edit raised a false conflict dialog mid-typing.
+      const stale = () =>
         noteRef.current?.path !== currentNote.path ||
-        baseline.current?.revision !== currentBaseline.revision
-      )
-        return;
+        baseline.current?.revision !== currentBaseline.revision ||
+        saveQueues.current.has(queueKeyForPath(currentNote.path));
+      if (stale()) return;
+      await refresh(library);
+      if (stale()) return;
       try {
         const disk = await native.readNote(currentNote.path);
-        if (
-          noteRef.current?.path !== currentNote.path ||
-          baseline.current?.revision !== currentBaseline.revision
-        )
-          return;
+        if (stale()) return;
         if (
           disk.revision !== currentBaseline.revision &&
           hasUnsavedChanges(currentNote, currentBaseline)
@@ -756,7 +756,7 @@ export function App() {
       void checkForExternalChanges();
     }, 2500);
     return () => clearInterval(interval);
-  }, [library, refresh]);
+  }, [library, refresh, queueKeyForPath]);
   useEffect(() => {
     if (!library) return;
     const refreshWhenVisible = () => {

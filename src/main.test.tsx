@@ -1728,6 +1728,79 @@ describe("save-aware quit", () => {
 
   beforeEach(restoreDefaultInvoke);
 
+  it("does not report its own in-flight save as an outside change", async () => {
+    let resolveSave: (value: unknown) => void = () => undefined;
+    const pendingSave = new Promise((resolve) => {
+      resolveSave = resolve;
+    });
+    const written = {
+      ...documents.get(notes[0].path)!,
+      body: "# Project Alpha\n\n- [x] Task",
+      revision: "project-written",
+    };
+    let saveStarted = false;
+    let readsDuringSave = 0;
+    invoke.mockImplementation(
+      ((command: string, args?: unknown) => {
+        const payload = args as { path?: string } | undefined;
+        if (command === "load_selected_library") return Promise.resolve("C:/Notes");
+        if (command === "load_library_snapshot")
+          return Promise.resolve({
+            notes,
+            folders: ["Work", "Personal"],
+            trash: [],
+            warnings: [],
+          });
+        if (command === "read_note") {
+          // The save has already written the file but not yet returned.
+          if (saveStarted) {
+            readsDuringSave += 1;
+            return Promise.resolve(written);
+          }
+          return Promise.resolve(documents.get(payload?.path || ""));
+        }
+        if (command === "save_note") {
+          saveStarted = true;
+          return pendingSave;
+        }
+        if (
+          command === "take_opened_markdown_files" ||
+          command === "find_backlinks"
+        )
+          return Promise.resolve([]);
+        return Promise.resolve(undefined);
+      }) as never,
+    );
+
+    try {
+      render(<App />);
+      const projectButton = (await screen.findAllByRole("button", {
+        name: /Project Alpha/,
+      })).find((button) => button.classList.contains("nr-note-main"));
+      fireEvent.click(projectButton!);
+      fireEvent.click(await screen.findByRole("checkbox"));
+      fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+      await waitFor(() => expect(saveStarted).toBe(true));
+
+      // Let the 2.5 s external-change check run while the save is pending.
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      expect(readsDuringSave).toBe(0);
+      expect(
+        screen.queryByText("This note changed outside the app"),
+      ).not.toBeInTheDocument();
+
+      await act(async () => {
+        resolveSave({ status: "saved", note: written });
+        await pendingSave;
+      });
+      expect(
+        screen.queryByText("This note changed outside the app"),
+      ).not.toBeInTheDocument();
+    } finally {
+      restoreDefaultInvoke();
+    }
+  }, 10000);
+
   it("enqueues the dirty note and awaits every save queue before completing quit", async () => {
     let resolveFirst: (value: unknown) => void = () => undefined;
     let resolveSecond: (value: unknown) => void = () => undefined;
