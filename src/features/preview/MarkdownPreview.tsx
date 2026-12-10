@@ -288,7 +288,7 @@ function PreviewCodeBlock({
   );
 }
 
-export function normalizeCodeLanguages() {
+function normalizeCodeLanguages() {
   return (tree: MarkdownNode) => {
     const visit = (node: MarkdownNode) => {
       if (node.type === "code" && node.lang)
@@ -305,7 +305,7 @@ const wikiLinkPattern = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
  * the syntax tree keeps code blocks and inline code literal, so shell tests
  * such as `[[ -f file ]]` render unchanged.
  */
-export function wikiLinks() {
+function wikiLinks() {
   const linkify = (text: string): MarkdownNode[] => {
     const nodes: MarkdownNode[] = [];
     let cursor = 0;
@@ -343,7 +343,7 @@ export function wikiLinks() {
   };
 }
 
-export function annotateTaskIndexes() {
+function annotateTaskIndexes() {
   return (tree: MarkdownNode) => {
     let index = 0;
     const visit = (node: MarkdownNode) => {

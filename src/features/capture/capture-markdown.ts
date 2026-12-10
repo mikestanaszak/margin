@@ -1,4 +1,4 @@
-export type CaptureMarkdownEdit = {
+type CaptureMarkdownEdit = {
   value: string;
   selectionStart: number;
   selectionEnd: number;

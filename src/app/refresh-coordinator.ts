@@ -1,4 +1,4 @@
-export type RefreshRequest = { path: string; force: boolean };
+type RefreshRequest = { path: string; force: boolean };
 
 /**
  * Coalesce library refreshes without losing a forced refresh behind a normal

@@ -11,7 +11,7 @@ import { useModalLayer } from "../../components/Modal";
 import { useLibrarySearch } from "./useLibrarySearch";
 import "./quick-switcher.css";
 
-export interface QuickSwitcherProps {
+interface QuickSwitcherProps {
   library: string | null;
   onSelect: (note: NoteSummary) => void;
   onClose: () => void;

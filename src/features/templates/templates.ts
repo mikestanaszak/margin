@@ -2,7 +2,7 @@ export type NoteTemplate = { id: string; name: string; body: string };
 
 export const templatesStorageKey = "margin.templates";
 
-export const defaultTemplates: NoteTemplate[] = [
+const defaultTemplates: NoteTemplate[] = [
   {
     id: "daily",
     name: "Daily note",
