@@ -2,7 +2,7 @@
 
 All notable user-facing changes to Margin are documented here.
 
-## Unreleased
+## 0.6.1 — 2026-12-10
 
 ### Changed
 
@@ -13,6 +13,7 @@ All notable user-facing changes to Margin are documented here.
 
 - Typing a closing code fence no longer opens the language list, so Enter no longer turns the closing fence into a new opening one.
 - Autosave no longer shows a false "This note changed outside the app" dialog while you keep typing.
+- Updated DOMPurify and the `serde_json`, `url`, and `cookie` Rust crates to versions that fix newly published security advisories.
 
 ## 0.6.0 — 2026-11-10
 
