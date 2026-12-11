@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -60,5 +60,50 @@ describe("Markdown preview", () => {
         heading.getAttribute("data-source-line"),
       ),
     ).toEqual(["1", "5"]);
+  });
+
+  it("copies selected list items as a list, not bare lines", () => {
+    const preview = renderPreview(
+      "Intro\n\n- **First** item\n- Second\n  1. Nested\n- Third\n",
+    );
+    const items = preview.querySelectorAll("li");
+    const range = document.createRange();
+    range.setStart(items[0].firstChild!, 0);
+    range.setEnd(items[3], items[3].childNodes.length);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const clipboard = new Map<string, string>();
+    fireEvent.copy(items[0], {
+      clipboardData: {
+        setData: (type: string, value: string) => clipboard.set(type, value),
+      },
+    });
+
+    const pasted = document.createElement("div");
+    pasted.innerHTML = clipboard.get("text/html")!;
+    expect(pasted.querySelector("ul > li > strong")?.textContent).toBe("First");
+    expect(pasted.querySelector("ul ol > li")?.textContent).toBe("Nested");
+    expect(clipboard.get("text/plain")).toBe(
+      "- First item\n- Second\n  1. Nested\n- Third",
+    );
+  });
+
+  it("copies words inside one list item without a bullet", () => {
+    const preview = renderPreview("- Just these words\n");
+    const text = preview.querySelector("li")!.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 5);
+    range.setEnd(text, 10);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    const clipboard = new Map<string, string>();
+    fireEvent.copy(text.parentElement!, {
+      clipboardData: {
+        setData: (type: string, value: string) => clipboard.set(type, value),
+      },
+    });
+    expect(clipboard.get("text/html")).toBe("these");
+    expect(clipboard.get("text/plain")).toBe("these");
   });
 });
