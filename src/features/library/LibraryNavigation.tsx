@@ -2,14 +2,14 @@ import React from "react";
 import "./library.css";
 import type { NoteSummary } from "../../app/types";
 
-export type LibraryFilter =
+type LibraryFilter =
   | "all"
   | "today"
   | "favorites"
   | "trash"
   | "folder";
 
-export type LibraryNavigationProps = {
+type LibraryNavigationProps = {
   filter: LibraryFilter;
   selectedFolder?: string;
   noteCount: number;

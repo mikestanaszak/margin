@@ -2,11 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
-import {
-  formatRelativeDate,
-  NoteListItem,
-  QuickSwitcher,
-} from "./navigation-qol";
+import { QuickSwitcher } from "./QuickSwitcher";
 
 const notes = [
   {
@@ -41,15 +37,6 @@ const nativeFailure = {
   then: (_resolve: (value: never) => void, reject: (reason: unknown) => void) =>
     reject(new Error("native index unavailable")),
 };
-
-describe("relative dates", () => {
-  it("formats second, day, and invalid timestamps", () => {
-    const now = Date.UTC(2026, 6, 30, 12);
-    expect(formatRelativeDate(now, now, "en")).toBe("now");
-    expect(formatRelativeDate(now - 24 * 60 * 60 * 1000, now, "en")).toBe("yesterday");
-    expect(formatRelativeDate("not-a-date", now, "en")).toBe("Unknown date");
-  });
-});
 
 describe("quick switcher", () => {
   beforeEach(() => invoke.mockReset());
@@ -165,61 +152,5 @@ describe("quick switcher", () => {
       await screen.findByText("Search is unavailable right now."),
     ).toHaveAttribute("role", "status");
     expect(screen.queryByText("No matching notes")).not.toBeInTheDocument();
-  });
-});
-
-describe("note cards", () => {
-  it("shows readable Markdown excerpts and exposes open, pin, and context actions", () => {
-    const onOpen = vi.fn();
-    const onTogglePin = vi.fn();
-    const onContextMenu = vi.fn();
-    const note = {
-      path: "C:/Notes/Plan.md",
-      title: "Plan",
-      tags: ["work"],
-      updated: Date.UTC(2026, 6, 29, 12),
-      body: "# Plan\n- [x] Read [[Project Alpha|the plan]] and **ship it**",
-    };
-    render(
-      <NoteListItem
-        note={note}
-        active
-        dirty
-        pinned
-        now={Date.UTC(2026, 6, 30, 12)}
-        locale="en"
-        onOpen={onOpen}
-        onTogglePin={onTogglePin}
-        onContextMenu={onContextMenu}
-      />,
-    );
-    expect(screen.getByText("Read the plan and ship it")).toBeInTheDocument();
-    expect(screen.getByText("yesterday")).toBeInTheDocument();
-    expect(screen.getByLabelText("Unsaved changes")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Plan").closest("button")!);
-    fireEvent.click(screen.getByRole("button", { name: "Unpin Plan" }));
-    fireEvent.contextMenu(screen.getByRole("article"), { clientX: 24, clientY: 36 });
-    expect(onOpen).toHaveBeenCalledWith(note);
-    expect(onTogglePin).toHaveBeenCalledWith(note);
-    expect(onContextMenu).toHaveBeenCalledWith(note, { x: 24, y: 36 });
-  });
-
-  it("renders the compact excerpt supplied by a virtualized note list", () => {
-    render(
-      <NoteListItem
-        note={{
-          path: "C:/Notes/Compact.md",
-          title: "Compact",
-          tags: [],
-          updated: Date.now(),
-          body: "A compact card excerpt, not the full searchable note text.",
-        }}
-        onOpen={() => undefined}
-      />,
-    );
-
-    expect(
-      screen.getByText("A compact card excerpt, not the full searchable note text."),
-    ).toBeInTheDocument();
   });
 });

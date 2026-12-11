@@ -1,16 +1,6 @@
 import "./view-layout.css";
 
-type ViewMode = "edit" | "split" | "preview";
-
-type ViewModeControlProps = {
-  mode: ViewMode;
-  onChange: (mode: ViewMode) => void;
-  /** Shortcut shown alongside Preview, such as "Ctrl+E" or "⌘E". */
-  hotkeyHint?: string;
-  ariaLabel?: string;
-  disabled?: boolean;
-  className?: string;
-};
+export type ViewMode = "edit" | "split" | "preview";
 
 const modes: ReadonlyArray<{ value: ViewMode; label: string }> = [
   { value: "edit", label: "Edit" },
@@ -18,31 +8,27 @@ const modes: ReadonlyArray<{ value: ViewMode; label: string }> = [
   { value: "preview", label: "Preview" },
 ];
 
-/** A controlled, accessible three-way view selector. */
 export function ViewModeControl({
   mode,
   onChange,
   hotkeyHint,
-  ariaLabel = "View mode",
-  disabled = false,
-  className,
-}: ViewModeControlProps) {
-  const rootClassName = ["nr-view-mode", className].filter(Boolean).join(" ");
-
+}: {
+  mode: ViewMode;
+  onChange: (mode: ViewMode) => void;
+  /** Shortcut shown alongside Preview, such as "Ctrl+E" or "⌘E". */
+  hotkeyHint: string;
+}) {
   return (
-    <div className={rootClassName} role="group" aria-label={ariaLabel}>
+    <div className="nr-view-mode" role="group" aria-label="View mode">
       {modes.map((item) => {
-        const isCurrent = mode === item.value;
         const shortcut = item.value === "preview" ? hotkeyHint : undefined;
-
         return (
           <button
             key={item.value}
             type="button"
             className="nr-view-mode__button"
             aria-label={`${item.label} view${shortcut ? ` (${shortcut})` : ""}`}
-            aria-pressed={isCurrent}
-            disabled={disabled}
+            aria-pressed={mode === item.value}
             onClick={() => onChange(item.value)}
           >
             <span>{item.label}</span>

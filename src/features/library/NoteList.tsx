@@ -12,7 +12,7 @@ export function shouldVirtualizeNoteList(
   return !isHierarchicalFolderView && count >= noteListVirtualizationThreshold;
 }
 
-export type NoteListProps = {
+type NoteListProps = {
   title: string;
   notes: NoteSummary[];
   activePath: string | null;
@@ -86,7 +86,7 @@ function moveBetweenNotes(event: React.KeyboardEvent<HTMLElement>) {
   next.scrollIntoView({ block: "nearest" });
 }
 
-export function VirtualNoteList({
+function VirtualNoteList({
   notes,
   activePath,
   renderNote,

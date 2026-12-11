@@ -117,9 +117,9 @@ The shortcut list is configurable in Settings.
 
 ## Privacy and safety
 
-Margin stores your writing as ordinary UTF-8 `.md` files with optional YAML front matter in the library you choose. Version 0.6.1 does not add a database, account, migration, or proprietary note format. Margin checks for signed updates and verifies manual downloads against the release checksum manifest before installation. For safety, Margin does not follow symlinks inside a library; select the real notes folder and keep linked files as normal external files.
+Margin stores your writing as ordinary UTF-8 `.md` files with optional YAML front matter in the library you choose. There is no database, account, or proprietary note format. Margin checks for signed updates and verifies manual downloads against the release checksum manifest before installation. For safety, Margin does not follow symlinks inside a library; select the real notes folder and keep linked files as normal external files.
 
-AI integrations, Git history, importers, graph views, synchronization, unresolved-link note creation, tag editing, and tag filtering remain future work and are not part of 0.6.1.
+AI integrations, Git history, importers, graph views, synchronization, unresolved-link note creation, tag editing, and tag filtering are not part of Margin yet.
 
 ## Build from source
 
@@ -132,4 +132,4 @@ pnpm tauri dev
 
 Development uses Vite at `http://localhost:1420`. Packaged builds load the compiled `dist` assets through Tauri's embedded custom protocol instead; Margin does not enable Tauri's optional localhost-server plugin. On macOS, `tauri://localhost` is the WebView origin label for those embedded assets, not evidence that Margin opened a TCP listening port.
 
-Run `pnpm test`, `pnpm build`, `cargo test --manifest-path src-tauri/Cargo.toml`, `cargo check --manifest-path src-tauri/Cargo.toml`, `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, and `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings` before contributing. Run `pnpm test:integration` directly when changing Mermaid rendering. More development detail is in [TESTING.md](TESTING.md).
+See [TESTING.md](TESTING.md) for the checks to run before contributing.

@@ -6,7 +6,9 @@ use crate::notes::{
 };
 #[cfg(test)]
 use crate::paths::canonical_library_root;
-use crate::paths::{folder_for_path, is_markdown_path, relative_note_id};
+use crate::paths::{
+    folder_for_path, is_markdown_path, relative_note_id, trash_folder, INTERNAL_FOLDER,
+};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -307,7 +309,7 @@ fn load_library_contents(
         .follow_links(false)
         .into_iter()
         .filter_entry(|entry| {
-            entry.file_name() != ".markdown-notes" && !is_managed_note_asset_directory(entry.path())
+            entry.file_name() != INTERNAL_FOLDER && !is_managed_note_asset_directory(entry.path())
         })
     {
         collect_library_entry(
@@ -478,7 +480,7 @@ fn backlinks_for_snapshot(
 }
 
 fn load_trash_contents(library: &Path, warnings: &mut Vec<IndexWarning>) -> Vec<NoteSummary> {
-    let trash = library.join(".markdown-notes").join("trash");
+    let trash = trash_folder(library);
     if !trash.exists() {
         return Vec::new();
     }

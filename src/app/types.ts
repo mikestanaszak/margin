@@ -24,7 +24,7 @@ export type NoteDocument = {
   updated_at?: string;
 };
 
-export type IndexWarning = {
+type IndexWarning = {
   path: string;
   kind: "walk" | "unreadable_markdown" | "invalid_metadata";
 };

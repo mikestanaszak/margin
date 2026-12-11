@@ -9,48 +9,15 @@ import {
 import { isMac } from "./platform";
 import { applyStoredAppearance } from "./appearance";
 import { native } from "./services/native";
+import {
+  dailyTemplate,
+  expandTemplate,
+  loadTemplates,
+  type NoteTemplate,
+} from "./features/templates/templates";
 import "./styles.css";
 
-type NoteTemplate = { id: string; name: string; body: string };
-
-const templatesKey = "margin.templates";
-const defaultDailyTemplate: NoteTemplate = {
-  id: "daily",
-  name: "Daily note",
-  body: "# {{date}}\n\n## Priorities\n\n- [ ] \n\n## Notes\n\n",
-};
-const shortcut = isMac
-  ? "⌘⌥⇧Space"
-  : "Ctrl+Alt+Shift+Space";
-
-function loadTemplates(): NoteTemplate[] {
-  try {
-    const saved = JSON.parse(
-      localStorage.getItem(templatesKey) || "[]",
-    ) as NoteTemplate[];
-    return saved.length ? saved : [defaultDailyTemplate];
-  } catch {
-    return [defaultDailyTemplate];
-  }
-}
-
-function todayTitle() {
-  return new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
-
-function expandTemplate(template: NoteTemplate, date = todayTitle()) {
-  return template.body.replace(/{{date}}/g, date).replace(
-    /{{time}}/g,
-    new Intl.DateTimeFormat(undefined, {
-      hour: "numeric",
-      minute: "2-digit",
-    }).format(new Date()),
-  );
-}
+const shortcut = isMac ? "⌘⌥⇧Space" : "Ctrl+Alt+Shift+Space";
 
 export function CaptureWindow() {
   const captureSession = useRef(0);
@@ -142,11 +109,7 @@ export function CaptureWindow() {
       await native.appendQuickNote(
         library,
         text,
-        expandTemplate(
-          templates.find((template) => template.id === "daily") ||
-            templates[0] ||
-            defaultDailyTemplate,
-        ),
+        expandTemplate(dailyTemplate(templates)),
       );
       if (startedInSession !== captureSession.current) return false;
       setStatus("Saved to today’s Daily note");

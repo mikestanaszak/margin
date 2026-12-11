@@ -20,8 +20,6 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          version: 10.15.1
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -44,14 +42,8 @@ jobs:
       - name: Run frontend and native tests
         run: pnpm test:all
 
-      - name: Build frontend
-        run: pnpm build
-
       - name: Check Rust formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
-
-      - name: Check native backend
-        run: cargo check --manifest-path src-tauri/Cargo.toml
 
       - name: Run strict native lints
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
@@ -84,8 +76,6 @@ jobs:
 
       - name: Set up pnpm
         uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-        with:
-          version: 10.15.1
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4

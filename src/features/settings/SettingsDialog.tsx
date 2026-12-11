@@ -5,10 +5,10 @@ import type { NoteSummary } from "../../app/types";
 import { Modal } from "../../components/Modal";
 import type { UpdatePhase } from "../updater/update-controller";
 import { formatShortcut, normalizedKey } from "../../note-utils";
-import { paletteOptions, type Palette } from "../../theme-palettes";
+import { paletteOptions, type Palette } from "../../appearance";
 import { CascadingNoteOptions } from "../library/LibraryNavigation";
 
-export type ShortcutId =
+type ShortcutId =
   | "newNote"
   | "search"
   | "switcher"
@@ -19,7 +19,7 @@ export type ShortcutId =
   | "quickCapture";
 export type Shortcuts = Record<ShortcutId, string>;
 
-export const shortcutLabels: Record<ShortcutId, string> = {
+const shortcutLabels: Record<ShortcutId, string> = {
   newNote: "New note",
   search: "Search",
   switcher: "Quick switcher",

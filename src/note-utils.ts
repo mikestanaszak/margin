@@ -1,6 +1,6 @@
 import { isMac } from "./platform";
 
-export type ComparableNoteDocument = {
+type ComparableNoteDocument = {
   path: string;
   title: string;
   body: string;
@@ -16,7 +16,7 @@ export type MarkdownTable = {
 
 const fencePattern = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
-export type FenceLine = "open" | "inside" | "close" | null;
+type FenceLine = "open" | "inside" | "close" | null;
 
 /** Classifies each line as a code-fence opener, closer, code, or prose. */
 export function scanFences(lines: readonly string[]): FenceLine[] {

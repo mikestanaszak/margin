@@ -2,22 +2,22 @@ import { useEffect, useRef, useState } from "react";
 import type { SearchResult } from "../../app/types";
 import { native } from "../../services/native";
 
-export type LibrarySearchScope = "all" | readonly string[];
+type LibrarySearchScope = "all" | readonly string[];
 
-export interface UseLibrarySearchOptions {
+interface UseLibrarySearchOptions {
   library: string | null;
   query: string;
   source?: "notes" | "trash";
   scope: LibrarySearchScope;
 }
 
-export interface LibrarySearchState {
+interface LibrarySearchState {
   results: SearchResult[];
   loading: boolean;
   error: string | null;
 }
 
-export const librarySearchErrorMessage = "Search is unavailable right now.";
+const librarySearchErrorMessage = "Search is unavailable right now.";
 
 export function useLibrarySearch({
   library,

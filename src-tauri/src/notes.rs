@@ -7,8 +7,8 @@ use crate::model::{
 };
 use crate::paths::{
     canonical_library_root, existing_library_path, is_markdown_path, library_folder,
-    path_for_title, relative_folder_path, relative_note_id, safe_file_stem, unique_directory_path,
-    unique_path,
+    path_for_title, relative_folder_path, relative_note_id, safe_file_stem, trash_folder,
+    unique_directory_path, unique_path, INTERNAL_FOLDER,
 };
 use chrono::Local;
 use serde::{Deserialize, Serialize};
@@ -17,7 +17,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
@@ -38,22 +38,20 @@ struct FrontMatter {
     updated: Option<String>,
 }
 
-fn modified_seconds(path: &Path) -> u64 {
+fn modified_since_epoch(path: &Path) -> Duration {
     fs::metadata(path)
         .and_then(|meta| meta.modified())
-        .unwrap_or(SystemTime::UNIX_EPOCH)
+        .unwrap_or(UNIX_EPOCH)
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
-        .as_secs()
+}
+
+fn modified_seconds(path: &Path) -> u64 {
+    modified_since_epoch(path).as_secs()
 }
 
 fn file_revision(path: &Path, contents: &str) -> String {
-    let modified = fs::metadata(path)
-        .and_then(|meta| meta.modified())
-        .unwrap_or(SystemTime::UNIX_EPOCH)
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos();
+    let modified = modified_since_epoch(path).as_nanos();
     let digest = Sha256::digest(contents.as_bytes());
     format!("{modified}:{}:{digest:x}", contents.len())
 }
@@ -283,19 +281,7 @@ pub(crate) fn create_note(
     let library = canonical_library_root(library_path)?;
     let folder = library_folder(&library, folder)?;
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    let mut index = 0;
-    let path = loop {
-        let name = if index == 0 {
-            "Untitled.md".to_string()
-        } else {
-            format!("Untitled-{}.md", index)
-        };
-        let candidate = folder.join(name);
-        if !candidate.exists() {
-            break candidate;
-        }
-        index += 1;
-    };
+    let path = unique_path(&folder, "Untitled");
     let now = now_rfc3339();
     let content = format!(
         "---\ntitle: Untitled\ncreated: {}\nupdated: {}\n---\n\n# Untitled\n\n",
@@ -324,7 +310,7 @@ pub(crate) fn rename_folder(
     if relative_folder_path(&library, &source)?.is_empty() {
         return Err("Choose a folder inside the selected library".into());
     }
-    if source.starts_with(library.join(".markdown-notes")) {
+    if source.starts_with(library.join(INTERNAL_FOLDER)) {
         return Err("Margin's internal storage cannot be renamed".into());
     }
     if !source.is_dir() {
@@ -388,7 +374,7 @@ pub(crate) fn restore_note_from_trash(
 ) -> Result<NoteDocument, String> {
     let library = canonical_library_root(library_path)?;
     let source = existing_library_path(&library, path)?;
-    let trash = fs::canonicalize(library.join(".markdown-notes").join("trash"))
+    let trash = fs::canonicalize(trash_folder(&library))
         .map_err(|_| "Note is not in this library's trash")?;
     if !source.starts_with(&trash) {
         return Err("Note is not in this library's trash".into());
@@ -396,20 +382,7 @@ pub(crate) fn restore_note_from_trash(
     let relative = source
         .strip_prefix(&trash)
         .map_err(|_| "Note is not in this library's trash")?;
-    let requested = library.join(relative);
-    let parent = requested.parent().ok_or("Note has no parent folder")?;
-    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    let destination = if requested.exists() {
-        unique_path(
-            parent,
-            requested
-                .file_stem()
-                .and_then(|v| v.to_str())
-                .unwrap_or("Untitled"),
-        )
-    } else {
-        requested
-    };
+    let destination = available_note_path(library.join(relative))?;
     move_note_and_assets(&library, &source, &destination)?;
     read_library_note_file(&library, &destination)
 }
@@ -418,7 +391,7 @@ pub(crate) fn restore_note_from_trash(
 pub(crate) fn delete_note_permanently(path: String, library_path: String) -> Result<(), String> {
     let library = canonical_library_root(library_path)?;
     let source = existing_library_path(&library, path)?;
-    let trash = fs::canonicalize(library.join(".markdown-notes").join("trash"))
+    let trash = fs::canonicalize(trash_folder(&library))
         .map_err(|_| "Only notes in this library's trash can be permanently deleted")?;
     if !source.starts_with(&trash) {
         return Err("Only notes in this library's trash can be permanently deleted".into());
@@ -801,7 +774,7 @@ fn plan_link_rewrites(
     for entry in WalkDir::new(library)
         .min_depth(1)
         .into_iter()
-        .filter_entry(|entry| entry.file_name() != ".markdown-notes")
+        .filter_entry(|entry| entry.file_name() != INTERNAL_FOLDER)
     {
         let entry = entry.map_err(|error| error.to_string())?;
         if !entry.file_type().is_file() || !is_markdown_path(entry.path()) {
@@ -1361,7 +1334,6 @@ pub(crate) fn save_note(note: NoteDocument, library_path: String) -> SaveNoteRes
 }
 
 #[cfg(test)]
-#[tauri::command]
 fn rename_note(path: String, name: String, library_path: String) -> Result<NoteDocument, String> {
     let library = canonical_library_root(library_path)?;
     let path = existing_library_path(&library, path)?;
@@ -1497,25 +1469,27 @@ pub(crate) fn move_note_to_trash(path: String, library_path: String) -> Result<(
     let library = canonical_library_root(library_path)?;
     let source = existing_library_path(&library, path)?;
     relative_note_id(&library, &source)?;
-    let trash = library.join(".markdown-notes").join("trash");
+    let trash = trash_folder(&library);
     let relative = source
         .strip_prefix(&library)
         .map_err(|_| "Note is outside the selected library")?;
-    let requested = trash.join(relative);
+    let destination = available_note_path(trash.join(relative))?;
+    move_note_and_assets(&library, &source, &destination)
+}
+
+/// Creates `requested`'s folder and returns `requested`, or a numbered
+/// sibling when a note already exists there.
+fn available_note_path(requested: PathBuf) -> Result<PathBuf, String> {
     let parent = requested.parent().ok_or("Note has no parent folder")?;
     fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    let destination = if requested.exists() {
-        unique_path(
-            parent,
-            requested
-                .file_stem()
-                .and_then(|v| v.to_str())
-                .unwrap_or("Untitled"),
-        )
-    } else {
-        requested
-    };
-    move_note_and_assets(&library, &source, &destination)
+    if !requested.exists() {
+        return Ok(requested);
+    }
+    let stem = requested
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("Untitled");
+    Ok(unique_path(parent, stem))
 }
 
 #[tauri::command]
@@ -1525,7 +1499,7 @@ pub(crate) fn move_folder_to_trash(folder: String, library_path: String) -> Resu
     }
     let library = canonical_library_root(library_path)?;
     let source = existing_library_path(&library, library_folder(&library, Some(folder))?)?;
-    if source.starts_with(library.join(".markdown-notes")) {
+    if source.starts_with(library.join(INTERNAL_FOLDER)) {
         return Err("Margin's internal storage cannot be moved".into());
     }
     if !source.is_dir() {
@@ -1534,7 +1508,7 @@ pub(crate) fn move_folder_to_trash(folder: String, library_path: String) -> Resu
     let relative = source
         .strip_prefix(&library)
         .map_err(|_| "Folder is outside the selected library")?;
-    let requested = library.join(".markdown-notes").join("trash").join(relative);
+    let requested = trash_folder(&library).join(relative);
     let parent = requested.parent().ok_or("Folder has no parent")?;
     fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     let destination = unique_directory_path(&requested)?;

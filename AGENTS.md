@@ -14,7 +14,7 @@ Keep note-file behavior portable: libraries contain UTF-8 `.md` files with optio
 
 ## Build, Test, and Development Commands
 
-Use Windows Command Prompt (`cmd.exe`) for every repository command. Open a regular Command Prompt for frontend work, or an **x64 Native Tools Command Prompt for VS 2022** when Cargo needs the MSVC linker. Use pnpm (the version is pinned by `.nvmrc`):
+Use Windows Command Prompt (`cmd.exe`) for every repository command. Open a regular Command Prompt for frontend work, or an **x64 Native Tools Command Prompt for VS 2022** when Cargo needs the MSVC linker. Use pnpm (its version is pinned by `packageManager` in `package.json`; `.nvmrc` pins Node):
 
 ```cmd
 pnpm install                         # install frontend and Tauri tooling
@@ -38,7 +38,7 @@ Follow the surrounding code: TypeScript uses double quotes, semicolons, `camelCa
 
 ## Testing Guidelines
 
-Before submitting changes, run `pnpm test`, `pnpm build`, `cargo test --manifest-path src-tauri/Cargo.toml`, `cargo check --manifest-path src-tauri/Cargo.toml`, `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, and `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings`. Run `pnpm test:integration` directly when changing Mermaid rendering. Then manually exercise the affected flow with `pnpm tauri dev` (especially note creation, autosave, search, and external-file changes). Add tests for observable behavior, such as `saves_front_matter_tags`.
+Before submitting changes, run the checks listed at the top of `TESTING.md`. Run `pnpm test:integration` directly when changing Mermaid rendering. Then manually exercise the affected flow with `pnpm tauri dev` (especially note creation, autosave, search, and external-file changes). Add tests for observable behavior, such as `saves_front_matter_tags`.
 
 ## Commit & Pull Request Guidelines
 

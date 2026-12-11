@@ -30,13 +30,14 @@ import {
   openExternalLink,
 } from "../features/preview/links";
 import type { ImportedImageResponse, NoteDocument, NoteSummary } from "./types";
-import {
-  NoteListItem,
-  QuickSwitcher,
-  ResizableSplit,
-  ViewModeControl,
-} from "../components";
 import { isModalOpen } from "../components/Modal";
+import { ResizableSplit } from "../components/ResizableSplit";
+import {
+  ViewModeControl,
+  type ViewMode,
+} from "../components/ViewModeControl";
+import { NoteListItem } from "../features/library/NoteListItem";
+import { QuickSwitcher } from "../features/search/QuickSwitcher";
 import {
   captureSuccessDelayMs,
   useCancelableDelay,
@@ -68,22 +69,22 @@ import {
   SettingsDialog,
   type Shortcuts,
 } from "../features/settings/SettingsDialog";
+import { TemplateEditorDialog } from "../features/templates/TemplateEditorDialog";
 import {
+  dailyTemplate,
   expandTemplate,
-  TemplateEditorDialog,
+  loadTemplates,
   todayTitle,
   type NoteTemplate,
-} from "../features/templates/TemplateEditorDialog";
-import {
-  loadPalette,
-  paletteStorageKey,
-  type Palette,
-} from "../theme-palettes";
+} from "../features/templates/templates";
 import {
   applyAppearance,
+  loadPalette,
   loadTheme,
+  paletteStorageKey,
   storeAppearance,
   themeStorageKey,
+  type Palette,
   type Theme,
 } from "../appearance";
 import {
@@ -112,14 +113,12 @@ import {
   UpdateDialog,
 } from "./dialogs";
 import {
-  dailyTemplate,
   defaultShortcuts,
   type EditorFont,
   loadEditorFont,
   loadFavorites,
   loadPaneWidth,
   loadShortcuts,
-  loadTemplates,
   storageKeys,
   usePersistedPreference,
 } from "./preferences";
@@ -129,7 +128,6 @@ type Filter = {
   type: "all" | "today" | "favorites" | "trash" | "folder";
   folder?: string;
 };
-type ViewMode = "edit" | "preview" | "split";
 type FailedSaveRecovery = {
   draft: NoteDocument;
   libraryPath: string;
@@ -164,7 +162,6 @@ function keepCaretInView(view: EditorView) {
   const line = view.lineBlockAtHeight(bounds.top + 24 - view.documentTop);
   view.dispatch({ selection: { anchor: line.from } });
 }
-/** Daily imports are only accepted from the library's top-level Daily folder. */
 const modKey = isMac ? "⌘" : "Ctrl+";
 // Formatting lives in the top bar rather than a pop-up over the selection.
 const formatTools: {
@@ -187,6 +184,7 @@ const formatTools: {
   { label: "Link", title: `Link (${modKey}K)`, run: insertLink },
 ];
 
+/** Daily imports are only accepted from the library's top-level Daily folder. */
 function isDailyFolder(folder: string) {
   return inFolder(folder, "Daily");
 }
@@ -1389,10 +1387,7 @@ export function App() {
       Object.fromEntries(
         folders.map((folder) => [
           folder,
-          notes.filter(
-            (note) =>
-              note.folder === folder || note.folder.startsWith(`${folder}/`),
-          ).length,
+          notes.filter((note) => inFolder(note.folder, folder)).length,
         ]),
       ),
     [folders, notes],
@@ -1661,18 +1656,21 @@ export function App() {
             requestId === activeQuitRequestId.current;
           if (!requestIsActive()) return;
 
-          let saved = true;
-          while (saved && requestIsActive()) {
+          const unsavedManagedNote = () => {
             const currentNote = noteRef.current;
             const currentLibrary = libraryRef.current;
-            if (
-              currentNote &&
+            return currentNote &&
               currentLibrary &&
               pathIsInLibrary(currentNote.path, currentLibrary) &&
               hasUnsavedChanges(currentNote, baseline.current)
-            ) {
+              ? currentNote
+              : null;
+          };
+          let saved = true;
+          while (saved && requestIsActive()) {
+            const currentNote = unsavedManagedNote();
+            if (currentNote)
               saved = (await enqueueSaveRef.current(currentNote)) && saved;
-            }
 
             while (requestIsActive() && saveQueues.current.size > 0) {
               const pending = [...new Set(saveQueues.current.values())];
@@ -1685,15 +1683,7 @@ export function App() {
             }
 
             if (!requestIsActive() || !saved) break;
-            const latestNote = noteRef.current;
-            const latestLibrary = libraryRef.current;
-            const latestIsDirty = Boolean(
-              latestNote &&
-              latestLibrary &&
-              pathIsInLibrary(latestNote.path, latestLibrary) &&
-              hasUnsavedChanges(latestNote, baseline.current),
-            );
-            if (!latestIsDirty && saveQueues.current.size === 0) break;
+            if (!unsavedManagedNote() && saveQueues.current.size === 0) break;
           }
 
           if (!requestIsActive()) return;
@@ -1774,15 +1764,13 @@ export function App() {
   );
   const listTitle =
     filter.type === "folder"
-      ? (filter.folder || "").split("/").filter(Boolean).slice(-1)[0] ||
-        "Folder"
-      : filter.type === "favorites"
-        ? "Favorites"
-        : filter.type === "trash"
-          ? "Trash"
-          : filter.type === "today"
-            ? "Today"
-            : "All notes";
+      ? filter.folder?.split("/").filter(Boolean).pop() || "Folder"
+      : {
+          all: "All notes",
+          today: "Today",
+          favorites: "Favorites",
+          trash: "Trash",
+        }[filter.type];
   const isTrashedNote = Boolean(
     note && trashNotes.some((item) => item.path === note.path),
   );
@@ -1790,38 +1778,16 @@ export function App() {
     note &&
     notes.some((item) => item.path === note.path && isDailyFolder(item.folder)),
   );
+  /** Keeps a pane within its bounds while leaving `reserved` pixels for the rest. */
+  const paneWidth = (width: number, min: number, max: number, reserved: number) =>
+    clamp(width, min, Math.max(min, Math.min(max, window.innerWidth - reserved)));
   const resizeLibraryPane = (width: number) =>
-    setLibraryPaneWidth(
-      clamp(
-        width,
-        180,
-        Math.max(180, Math.min(420, window.innerWidth - notePaneWidth - 420)),
-      ),
-    );
+    setLibraryPaneWidth(paneWidth(width, 180, 420, notePaneWidth + 420));
   const resizeNotePane = (width: number) =>
-    setNotePaneWidth(
-      clamp(
-        width,
-        220,
-        Math.max(
-          220,
-          Math.min(520, window.innerWidth - libraryPaneWidth - 420),
-        ),
-      ),
-    );
+    setNotePaneWidth(paneWidth(width, 220, 520, libraryPaneWidth + 420));
   const resizeOutlinePane = (width: number) =>
     setOutlinePaneWidth(
-      clamp(
-        width,
-        220,
-        Math.max(
-          220,
-          Math.min(
-            520,
-            window.innerWidth - libraryPaneWidth - notePaneWidth - 360,
-          ),
-        ),
-      ),
+      paneWidth(width, 220, 520, libraryPaneWidth + notePaneWidth + 360),
     );
 
   return (
@@ -1912,9 +1878,7 @@ export function App() {
         onOpenToday={() => void openToday()}
         onShowFavorites={() => setFilter({ type: "favorites" })}
         onShowTrash={() => setFilter({ type: "trash" })}
-        onCreateFolder={() => {
-          setNewFolderParent("");
-        }}
+        onCreateFolder={() => setNewFolderParent("")}
         onSelectFolder={(folder) => setFilter({ type: "folder", folder })}
         onToggleFolder={(folder) =>
           setCollapsedFolders((current) =>
@@ -1923,9 +1887,7 @@ export function App() {
               : [...current, folder],
           )
         }
-        onAddSubfolder={(folder) => {
-          setNewFolderParent(folder);
-        }}
+        onAddSubfolder={setNewFolderParent}
         onRenameFolder={setFolderRenameTarget}
         onDeleteFolder={(folder) => void deleteFolder(folder)}
         onChangeLibrary={() => void selectLibrary()}

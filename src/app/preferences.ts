@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { isMac } from "../platform";
 import { clamp } from "../note-utils";
-import type { NoteTemplate } from "../features/templates/TemplateEditorDialog";
+import { templatesStorageKey } from "../features/templates/templates";
 import type { Shortcuts } from "../features/settings/SettingsDialog";
 
 // Storage keys predate the Margin name; keep them so existing preferences load.
@@ -10,7 +10,7 @@ export const storageKeys = {
   favorites: "markdown-notes.pinned",
   shortcuts: "markdown-notes.shortcuts",
   quickImportDefault: "markdown-notes.quick-import-default",
-  templates: "margin.templates",
+  templates: templatesStorageKey,
   libraryPaneWidth: "markdown-notes.library-pane-width",
   notePaneWidth: "markdown-notes.note-pane-width",
   outlinePaneWidth: "markdown-notes.outline-pane-width",
@@ -40,14 +40,6 @@ const legacySidebarShortcuts = isMac
   ? ["meta+\\", "meta+alt+b"]
   : ["ctrl+\\", "ctrl+alt+b"];
 
-export const defaultTemplates: NoteTemplate[] = [
-  {
-    id: "daily",
-    name: "Daily note",
-    body: "# {{date}}\n\n## Priorities\n\n- [ ] \n\n## Notes\n\n",
-  },
-];
-
 function readJson<T>(key: string, fallback: T): T {
   try {
     const stored = localStorage.getItem(key);
@@ -69,11 +61,6 @@ export function loadShortcuts(): Shortcuts {
   };
 }
 
-export function loadTemplates(): NoteTemplate[] {
-  const saved = readJson<NoteTemplate[]>(storageKeys.templates, []);
-  return Array.isArray(saved) && saved.length ? saved : defaultTemplates;
-}
-
 export function loadFavorites(): string[] {
   const saved = readJson<unknown>(storageKeys.favorites, []);
   return Array.isArray(saved)
@@ -86,15 +73,6 @@ export function loadPaneWidth(key: string, fallback: number) {
   if (!value?.trim()) return fallback;
   const saved = Number(value);
   return Number.isFinite(saved) ? clamp(saved, 180, 520) : fallback;
-}
-
-/** The Daily template powers Today and Quick Capture. */
-export function dailyTemplate(templates: NoteTemplate[]) {
-  return (
-    templates.find((item) => item.id === "daily") ||
-    templates[0] ||
-    defaultTemplates[0]
-  );
 }
 
 /** Writes a preference whenever it changes. */

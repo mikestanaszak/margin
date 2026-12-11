@@ -1,7 +1,7 @@
 import type { NoteDocument } from "../../app/types";
 import { rebaseServerRewrite } from "../../note-utils";
 
-export type NoteSessionPhase =
+type NoteSessionPhase =
   | "empty"
   | "loading"
   | "clean"
@@ -17,7 +17,7 @@ export type NoteSessionConflict = {
   libraryPath?: string;
 };
 
-export type NoteSessionState = {
+type NoteSessionState = {
   phase: NoteSessionPhase;
   draft: NoteDocument | null;
   conflict: NoteSessionConflict | null;
@@ -29,7 +29,7 @@ export type NoteSessionState = {
   editorSession: number;
 };
 
-export type NoteSessionAction =
+type NoteSessionAction =
   | { type: "cleared" }
   | { type: "loadRequested" }
   | { type: "loadSucceeded"; note: NoteDocument }

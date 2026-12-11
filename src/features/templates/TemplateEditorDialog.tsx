@@ -2,28 +2,7 @@ import { useState } from "react";
 import { Modal } from "../../components/Modal";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-
-export type NoteTemplate = { id: string; name: string; body: string };
-
-export function todayTitle() {
-  return new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
-
-export function expandTemplate(template: NoteTemplate, date = todayTitle()) {
-  return template.body
-    .replace(/{{date}}/g, date)
-    .replace(
-      /{{time}}/g,
-      new Intl.DateTimeFormat(undefined, {
-        hour: "numeric",
-        minute: "2-digit",
-      }).format(new Date()),
-    );
-}
+import { expandTemplate, type NoteTemplate } from "./templates";
 
 export function TemplateEditorDialog({
   templates,

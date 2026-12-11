@@ -46,11 +46,11 @@ import {
   placeholder as placeholderExtension,
 } from "@codemirror/view";
 import { all as highlightLanguages } from "lowlight";
-import { scanFences } from "./note-utils";
+import { clamp, scanFences } from "./note-utils";
 import { isMac } from "./platform";
 import { search, searchKeymap } from "@codemirror/search";
 
-export type MarkdownEditorProps = {
+type MarkdownEditorProps = {
   /** Stable filesystem path (or another stable note ID) used for view restoration. */
   notePath: string;
   value: string;
@@ -80,7 +80,7 @@ export type MarkdownEditorHandle = {
   insertTable: (rows?: number, columns?: number) => void;
 };
 
-export type ImportedImage = { markdownPath: string; alt: string };
+type ImportedImage = { markdownPath: string; alt: string };
 
 type SavedViewState = {
   ranges: Array<{ anchor: number; head: number }>;
@@ -399,11 +399,9 @@ export function selectionFromSaved(
   if (!saved?.ranges.length) {
     return EditorSelection.create([EditorSelection.cursor(0)]);
   }
-  const clamp = (position: number) =>
-    Math.max(0, Math.min(position, docLength));
   return EditorSelection.create(
     saved.ranges.map(({ anchor, head }) =>
-      EditorSelection.range(clamp(anchor), clamp(head)),
+      EditorSelection.range(clamp(anchor, 0, docLength), clamp(head, 0, docLength)),
     ),
     Math.min(saved.mainIndex, saved.ranges.length - 1),
   );
@@ -510,12 +508,7 @@ export function wrapSelection(
     };
   });
 
-  view.dispatch({
-    changes: transaction.changes,
-    selection: transaction.selection,
-    scrollIntoView: true,
-    userEvent: "input",
-  });
+  view.dispatch(transaction, { scrollIntoView: true, userEvent: "input" });
   return true;
 }
 
@@ -532,12 +525,7 @@ export function insertLink(view: EditorView): boolean {
     };
   });
 
-  view.dispatch({
-    changes: transaction.changes,
-    selection: transaction.selection,
-    scrollIntoView: true,
-    userEvent: "input",
-  });
+  view.dispatch(transaction, { scrollIntoView: true, userEvent: "input" });
   return true;
 }
 
@@ -551,12 +539,7 @@ export function insertImage(view: EditorView, image: ImportedImage): boolean {
       range: EditorSelection.cursor(range.from + insert.length),
     };
   });
-  view.dispatch({
-    changes: transaction.changes,
-    selection: transaction.selection,
-    scrollIntoView: true,
-    userEvent: "input",
-  });
+  view.dispatch(transaction, { scrollIntoView: true, userEvent: "input" });
   return true;
 }
 
