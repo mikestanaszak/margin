@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -97,11 +97,14 @@ function runShellInstaller(
   writeFileSync(script, readFileSync(join(repositoryRoot, installer), "utf8").replace(/\r\n/g, "\n"));
 
   const installDir = join(work, "install");
-  const result = spawnSync(bash!, [posixPath(script)], {
+  // Git Bash's launcher puts its own tools first on PATH, so add the stubs
+  // from inside the shell, as a /c/... path where cygpath exists.
+  const prependStubs = 'PATH="$(cygpath -u "$STUBS" 2>/dev/null || echo "$STUBS"):$PATH" exec bash "$1"';
+  const result = spawnSync(bash!, ["-c", prependStubs, "bash", posixPath(script)], {
     encoding: "utf8",
     env: {
       ...process.env,
-      PATH: `${stubs}${delimiter}${process.env.PATH}`,
+      STUBS: posixPath(stubs),
       FIXTURE: posixPath(release),
       FAKE_SYSTEM: platform.system,
       FAKE_MACHINE: platform.machine,
