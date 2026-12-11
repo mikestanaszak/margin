@@ -50,10 +50,12 @@ fn modified_seconds(path: &Path) -> u64 {
     modified_since_epoch(path).as_secs()
 }
 
-fn file_revision(path: &Path, contents: &str) -> String {
-    let modified = modified_since_epoch(path).as_nanos();
+/// Identifies note contents, not file metadata: sync clients such as iCloud
+/// and Dropbox touch modification times or rewrite identical bytes, which must
+/// not look like an outside edit.
+fn file_revision(contents: &str) -> String {
     let digest = Sha256::digest(contents.as_bytes());
-    format!("{modified}:{}:{digest:x}", contents.len())
+    format!("{}:{digest:x}", contents.len())
 }
 
 pub(crate) fn now_rfc3339() -> String {
@@ -225,7 +227,7 @@ fn note_document_from_parts(
         tags: normalize_tags(front.tags.unwrap_or_default()),
         body,
         updated: modified_seconds(path),
-        revision: file_revision(path, raw),
+        revision: file_revision(raw),
         created: front.created,
         updated_at: front.updated,
     }
@@ -1805,6 +1807,47 @@ mod tests {
                 }
                 SaveNoteResult::Saved { .. } => {
                     return Err("stale save overwrote the external change".into());
+                }
+                SaveNoteResult::Error { message } => return Err(message),
+            }
+            Ok(())
+        })();
+        fs::remove_dir_all(&library).ok();
+        result.unwrap();
+    }
+
+    #[test]
+    fn sync_touching_a_note_is_not_a_conflict() {
+        let library = temporary_library();
+        fs::create_dir_all(&library).unwrap();
+        let library_path = library.to_string_lossy().to_string();
+        let result = (|| -> Result<(), String> {
+            let mut note = create_note(library_path.clone(), None)?;
+            note.body = "# Synced\n\nOriginal body\n".into();
+            let saved = save_note_document(note)?;
+            // A sync client rewrites the same bytes with a new timestamp.
+            let raw = fs::read(&saved.path).map_err(|error| error.to_string())?;
+            fs::write(&saved.path, &raw).map_err(|error| error.to_string())?;
+            fs::OpenOptions::new()
+                .write(true)
+                .open(&saved.path)
+                .and_then(|file| {
+                    file.set_times(fs::FileTimes::new().set_modified(
+                        std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000),
+                    ))
+                })
+                .map_err(|error| error.to_string())?;
+            assert_eq!(
+                read_note_file(Path::new(&saved.path))?.revision,
+                saved.revision
+            );
+
+            let mut edited = saved.clone();
+            edited.body = "# Synced\n\nStill typing\n".into();
+            match save_note(edited, library_path) {
+                SaveNoteResult::Saved { note } => assert!(note.body.contains("Still typing")),
+                SaveNoteResult::Conflict { .. } => {
+                    return Err("an unchanged sync rewrite raised a conflict".into());
                 }
                 SaveNoteResult::Error { message } => return Err(message),
             }
