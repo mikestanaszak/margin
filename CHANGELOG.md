@@ -2,6 +2,12 @@
 
 All notable user-facing changes to Margin are documented here.
 
+## 0.6.2 — 2026-12-11
+
+### Fixed
+
+- Notes in iCloud, Dropbox, or other synced folders no longer show a false "This note changed outside the app" dialog when the sync client touches the file without changing it.
+
 ## 0.6.1 — 2026-12-10
 
 ### Changed
