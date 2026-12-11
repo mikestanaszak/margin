@@ -13,6 +13,7 @@ import {
   noteForWikiTitle,
   openExternalLink,
 } from "./links";
+import { previewClipboard } from "./copy";
 
 type MarkdownNode = {
   type?: string;
@@ -111,11 +112,20 @@ export function MarkdownPreview({
     selection.removeAllRanges();
     selection.addRange(range);
   };
+  const copySelection = (event: React.ClipboardEvent<HTMLElement>) => {
+    const selection = window.getSelection();
+    const data = selection && previewClipboard(selection, event.currentTarget);
+    if (!data) return;
+    event.preventDefault();
+    event.clipboardData.setData("text/html", data.html);
+    event.clipboardData.setData("text/plain", data.text);
+  };
   return (
     <article
       className="preview"
       onClick={togglePreviewTask}
       onDoubleClick={selectInlineCode}
+      onCopy={copySelection}
     >
       <ReactMarkdown
         urlTransform={(url) =>

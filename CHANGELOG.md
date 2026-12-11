@@ -2,6 +2,12 @@
 
 All notable user-facing changes to Margin are documented here.
 
+## 0.6.3 — 2026-12-11
+
+### Fixed
+
+- Copying from the preview keeps formatting: bullet and numbered lists, bold, links, and headings paste as real formatting into Mail, Notes, Docs, and Slack, and as Markdown-style `-` and `1.` lists into plain-text apps.
+
 ## 0.6.2 — 2026-12-11
 
 ### Fixed
