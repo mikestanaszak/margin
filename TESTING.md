@@ -19,6 +19,8 @@ pnpm test:unit
 pnpm test:integration
 ```
 
+`pnpm test:e2e` types into the real editor in Chromium through Playwright, with the Tauri backend replaced by an in-memory stand-in (`e2e/tauri-mock.js`). It covers autosave, code fences, external-change reloads and conflicts, the formatting bar, and `[[` suggestions. Run `pnpm exec playwright install chromium` once first.
+
 ## Example library
 
 [`tests/fixtures/example-library`](tests/fixtures/example-library) is a reusable, portable Markdown library. Automated native tests copy it into a unique temporary directory before changing it, so the committed examples remain pristine. It can also be copied elsewhere and selected in a development build for manual testing.

@@ -27,6 +27,7 @@
     "test": "pnpm test:unit && pnpm test:integration",
     "test:unit": "vitest run --exclude src/MermaidDiagram.integration.test.tsx --exclude scripts/bundle-boundaries.test.ts",
     "test:integration": "vitest run src/MermaidDiagram.integration.test.tsx --maxWorkers=1 --minWorkers=1",
+    "test:e2e": "playwright test",
     "test:bundle": "pnpm build && vitest run scripts/bundle-boundaries.test.ts",
     "test:watch": "vitest",
     "test:all": "pnpm test && pnpm test:bundle && cargo test --manifest-path src-tauri/Cargo.toml",
@@ -54,6 +55,7 @@
     "remark-gfm": "^4.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tauri-apps/cli": "^2.0.0",
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",
