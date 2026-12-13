@@ -24,15 +24,14 @@ describe("large-library performance fixtures", () => {
     expect(performance.now() - start).toBeLessThan(250);
   });
 
-  it("uses virtualization only for large flat note lists", () => {
+  it("uses virtualization only for large note lists", () => {
     const library = createLargeLibraryFixture();
 
     expect(library).toHaveLength(1_000);
-    expect(shouldVirtualizeNoteList(library.length, false)).toBe(true);
+    expect(shouldVirtualizeNoteList(library.length)).toBe(true);
     expect(
-      shouldVirtualizeNoteList(noteListVirtualizationThreshold - 1, false),
+      shouldVirtualizeNoteList(noteListVirtualizationThreshold - 1),
     ).toBe(false);
-    expect(shouldVirtualizeNoteList(library.length, true)).toBe(false);
     expect(virtualNoteRowHeight).toBe(92);
   });
 });

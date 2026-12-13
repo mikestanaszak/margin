@@ -73,21 +73,27 @@ export function QuickSwitcher({
         <label className="nr-visually-hidden" htmlFor={`${listboxId}-input`}>
           Find a note
         </label>
-        <input
-          ref={inputRef}
-          id={`${listboxId}-input`}
-          role="combobox"
-          aria-autocomplete="list"
-          aria-controls={listboxId}
-          aria-expanded="true"
-          aria-activedescendant={
-            results.length ? `${listboxId}-option-${activeIndex}` : undefined
-          }
-          placeholder="Jump to a note…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={handleKeyDown}
-        />
+        <div className="nr-switcher-field">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.75" />
+            <path d="m10.5 10.5 3.25 3.25" />
+          </svg>
+          <input
+            ref={inputRef}
+            id={`${listboxId}-input`}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls={listboxId}
+            aria-expanded="true"
+            aria-activedescendant={
+              results.length ? `${listboxId}-option-${activeIndex}` : undefined
+            }
+            placeholder="Jump to a note…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={handleKeyDown}
+          />
+        </div>
         <div
           id={listboxId}
           role="listbox"
@@ -113,6 +119,7 @@ export function QuickSwitcher({
               {note.tags.length > 0 && (
                 <small>{note.tags.map((tag) => `#${tag}`).join(" ")}</small>
               )}
+              {note.folder && <span>{note.folder}</span>}
             </button>
           ))}
           {!results.length && !search.loading && (
@@ -121,6 +128,9 @@ export function QuickSwitcher({
             </p>
           )}
         </div>
+        <footer className="nr-switcher-hint" aria-hidden="true">
+          ↑↓ Choose · ↩ Open · esc Close
+        </footer>
       </section>
     </div>
   );

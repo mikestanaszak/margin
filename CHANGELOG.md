@@ -2,6 +2,14 @@
 
 All notable user-facing changes to Margin are documented here.
 
+## 0.8.0 — 2026-12-13
+
+### Changed
+
+- Notes now sit inside the sidebar's library tree under their folders, so the window has two panes: the sidebar and your note. Search results, Favorites, and Trash show as a list in the sidebar.
+- Settings is split into General, Appearance, Editor, Shortcuts, and Capture panes, switched from an icon toolbar like Mac preference windows.
+- Quick Open is a Spotlight-style panel with a larger search field, each note's folder, and keyboard hints.
+
 ## 0.7.0 — 2026-12-13
 
 ### Changed

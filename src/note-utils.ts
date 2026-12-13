@@ -1,5 +1,15 @@
 import { isMac } from "./platform";
 
+/** True for `folder` itself and every folder nested inside it. */
+export function inFolder(candidate: string, folder: string) {
+  return candidate === folder || candidate.startsWith(`${folder}/`);
+}
+
+/** Daily imports are only accepted from the library's top-level Daily folder. */
+export function isDailyFolder(folder: string) {
+  return inFolder(folder, "Daily");
+}
+
 type ComparableNoteDocument = {
   path: string;
   title: string;

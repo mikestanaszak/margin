@@ -1,13 +1,10 @@
 import React from "react";
 import "./library.css";
 import type { NoteSummary } from "../../app/types";
+import { isDailyFolder } from "../../note-utils";
+import { moveBetweenNotes } from "./NoteList";
 
-type LibraryFilter =
-  | "all"
-  | "today"
-  | "favorites"
-  | "trash"
-  | "folder";
+type LibraryFilter = "all" | "today" | "favorites" | "trash" | "folder";
 
 type LibraryNavigationProps = {
   filter: LibraryFilter;
@@ -36,12 +33,22 @@ type LibraryNavigationProps = {
   onOpenSettings: () => void;
   /** An update button, shown in the footer when a release is available. */
   update?: React.ReactNode;
+  /** The library search field, under the title bar. */
+  search?: React.ReactNode;
+  /** Library notes, nested under their folders in the tree. */
+  notes?: NoteSummary[];
+  renderNote?: (note: NoteSummary) => React.ReactNode;
+  /** A flat list (search results, Favorites, Trash) shown in place of the tree. */
+  list?: React.ReactNode;
+  /** Search results replace the whole navigation. */
+  searching?: boolean;
 };
 
 const navIcons = {
   all: "M3.5 2.5h7l2 2v9h-9z M5.5 6.5h5 M5.5 9h5 M5.5 11.5h3",
   today: "M2.5 3.5h11v10h-11z M2.5 6.5h11 M5.5 2v3 M10.5 2v3",
-  favorites: "m8 2 1.8 3.8 4.1.5-3 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1-3-2.9 4.1-.5z",
+  favorites:
+    "m8 2 1.8 3.8 4.1.5-3 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1-3-2.9 4.1-.5z",
   trash: "M3 4.5h10 M6 4.5V3h4v1.5 M4.5 4.5l.7 9h5.6l.7-9",
 };
 
@@ -79,6 +86,11 @@ export function LibraryNavigation({
   onChangeLibrary,
   onOpenSettings,
   update,
+  search,
+  notes = [],
+  renderNote,
+  list,
+  searching = false,
 }: LibraryNavigationProps) {
   return (
     <aside className="sidebar" aria-label="Library navigation">
@@ -95,62 +107,73 @@ export function LibraryNavigation({
           </svg>
         </button>
       </div>
-      <nav>
-        <button
-          className={filter === "all" ? "nav-item selected" : "nav-item"}
-          onClick={onShowAll}
-        >
-          <NavIcon path={navIcons.all} />
-          <span>All notes</span>
-          <small>{noteCount}</small>
-        </button>
-        <button
-          className={filter === "today" ? "nav-item selected" : "nav-item"}
-          onClick={onOpenToday}
-        >
-          <NavIcon path={navIcons.today} />
-          <span>Today</span>
-        </button>
-        <button
-          className={
-            filter === "favorites" ? "nav-item selected" : "nav-item"
-          }
-          onClick={onShowFavorites}
-        >
-          <NavIcon path={navIcons.favorites} />
-          <span>Favorites</span>
-          <small>{favoriteCount}</small>
-        </button>
-        <button
-          className={filter === "trash" ? "nav-item selected" : "nav-item"}
-          onClick={onShowTrash}
-        >
-          <NavIcon path={navIcons.trash} />
-          <span>Trash</span>
-          <small>{trashCount}</small>
-        </button>
-        <div className="section-heading">
-          <p className="section-label">Folders</p>
-          <button
-            type="button"
-            aria-label="Create folder"
-            title="New folder"
-            onClick={onCreateFolder}
-          >
-            ＋
-          </button>
-        </div>
-        <FolderTree
-          folders={folders}
-          counts={folderCounts}
-          selected={selectedFolder}
-          collapsed={collapsedFolders}
-          onSelect={onSelectFolder}
-          onToggle={onToggleFolder}
-          onAddSubfolder={onAddSubfolder}
-          onRename={onRenameFolder}
-          onDelete={onDeleteFolder}
-        />
+      {search}
+      <nav onKeyDown={moveBetweenNotes}>
+        {!searching && (
+          <>
+            <button
+              className={filter === "all" ? "nav-item selected" : "nav-item"}
+              onClick={onShowAll}
+            >
+              <NavIcon path={navIcons.all} />
+              <span>All notes</span>
+              <small>{noteCount}</small>
+            </button>
+            <button
+              className={filter === "today" ? "nav-item selected" : "nav-item"}
+              onClick={onOpenToday}
+            >
+              <NavIcon path={navIcons.today} />
+              <span>Today</span>
+            </button>
+            <button
+              className={
+                filter === "favorites" ? "nav-item selected" : "nav-item"
+              }
+              onClick={onShowFavorites}
+            >
+              <NavIcon path={navIcons.favorites} />
+              <span>Favorites</span>
+              <small>{favoriteCount}</small>
+            </button>
+            <button
+              className={filter === "trash" ? "nav-item selected" : "nav-item"}
+              onClick={onShowTrash}
+            >
+              <NavIcon path={navIcons.trash} />
+              <span>Trash</span>
+              <small>{trashCount}</small>
+            </button>
+          </>
+        )}
+        {list || (
+          <>
+            <div className="section-heading">
+              <p className="section-label">Library</p>
+              <button
+                type="button"
+                aria-label="Create folder"
+                title="New folder"
+                onClick={onCreateFolder}
+              >
+                ＋
+              </button>
+            </div>
+            <FolderTree
+              folders={folders}
+              counts={folderCounts}
+              selected={selectedFolder}
+              collapsed={collapsedFolders}
+              onSelect={onSelectFolder}
+              onToggle={onToggleFolder}
+              onAddSubfolder={onAddSubfolder}
+              onRename={onRenameFolder}
+              onDelete={onDeleteFolder}
+              notes={notes}
+              renderNote={renderNote}
+            />
+          </>
+        )}
       </nav>
       <div className="library-control">
         {update}
@@ -173,7 +196,9 @@ export function LibraryNavigation({
         </p>
         {indexWarningCount > 0 && (
           <p className="index-warning" role="status">
-            {indexWarningCount} {indexWarningCount === 1 ? "file could" : "files could"} not be indexed
+            {indexWarningCount}{" "}
+            {indexWarningCount === 1 ? "file could" : "files could"} not be
+            indexed
           </p>
         )}
       </div>
@@ -191,7 +216,11 @@ export function FolderTree({
   onAddSubfolder,
   onRename,
   onDelete,
+  notes = [],
+  renderNote,
 }: {
+  notes?: NoteSummary[];
+  renderNote?: (note: NoteSummary) => React.ReactNode;
   folders: string[];
   counts: Record<string, number>;
   selected?: string;
@@ -202,16 +231,47 @@ export function FolderTree({
   onRename: (folder: string) => void;
   onDelete: (folder: string) => void;
 }) {
+  // Notes can sit in folders the index has not listed (yet); show those too.
+  const allFolders = [...folders];
+  for (const note of renderNote ? notes : []) {
+    const parts = note.folder.split("/").filter(Boolean);
+    parts.forEach((_, index) => {
+      const folder = parts.slice(0, index + 1).join("/");
+      if (!allFolders.includes(folder)) allFolders.push(folder);
+    });
+  }
   const children = (parent: string) =>
-    folders.filter(
+    allFolders.filter(
       (folder) =>
         (folder.includes("/")
           ? folder.slice(0, folder.lastIndexOf("/"))
           : "") === parent,
     );
+  const notesIn = (folder: string) =>
+    renderNote
+      ? notes
+          .filter((note) => note.folder === folder)
+          .sort(
+            (left, right) =>
+              left.title.localeCompare(right.title, undefined, {
+                numeric: true,
+              }) * (isDailyFolder(folder) ? -1 : 1),
+          )
+      : [];
+  const noteRows = (folder: string, depth: number) =>
+    notesIn(folder).map((note) => (
+      <div
+        key={note.path}
+        className="tree-note"
+        style={{ "--folder-depth": depth } as React.CSSProperties}
+      >
+        {renderNote?.(note)}
+      </div>
+    ));
   const render = (parent: string, depth: number): React.ReactNode =>
     children(parent).map((folder) => {
       const nested = children(folder);
+      const hasChildren = nested.length > 0 || notesIn(folder).length > 0;
       const isCollapsed = collapsed.includes(folder);
       const name = folder.slice(folder.lastIndexOf("/") + 1);
       return (
@@ -220,7 +280,7 @@ export function FolderTree({
             className={`folder-row ${selected === folder ? "selected" : ""}`}
             style={{ "--folder-depth": depth } as React.CSSProperties}
           >
-            {nested.length ? (
+            {hasChildren ? (
               <button
                 type="button"
                 className={`folder-disclosure ${isCollapsed ? "collapsed" : ""}`}
@@ -263,69 +323,18 @@ export function FolderTree({
               ×
             </button>
           </div>
-          {nested.length > 0 && !isCollapsed && render(folder, depth + 1)}
+          {!isCollapsed && render(folder, depth + 1)}
+          {!isCollapsed && noteRows(folder, depth + 1)}
         </React.Fragment>
       );
     });
-  return <div className="folder-tree">{render("", 0)}</div>;
-}
-export function FolderNoteTree({
-  root,
-  folders,
-  notes,
-  renderNote,
-}: {
-  root: string;
-  folders: string[];
-  notes: NoteSummary[];
-  renderNote: (note: NoteSummary) => React.ReactNode;
-}) {
-  const directNotes = (folder: string) =>
-    notes.filter((note) => note.folder === folder);
-  const children = (parent: string) =>
-    folders
-      .filter(
-        (folder) =>
-          (folder.includes("/")
-            ? folder.slice(0, folder.lastIndexOf("/"))
-            : "") === parent,
-      )
-      .filter((folder) =>
-        notes.some(
-          (note) =>
-            note.folder === folder || note.folder.startsWith(`${folder}/`),
-        ),
-      );
-  const renderFolder = (folder: string, depth: number): React.ReactNode => (
-    <section
-      key={folder}
-      className="folder-note-group"
-      style={{ "--folder-note-depth": depth } as React.CSSProperties}
-    >
-      <div className="folder-note-heading">
-        <FolderIcon />
-        <span>{folder.slice(folder.lastIndexOf("/") + 1)}</span>
-        <small>
-          {
-            notes.filter(
-              (note) =>
-                note.folder === folder || note.folder.startsWith(`${folder}/`),
-            ).length
-          }
-        </small>
-      </div>
-      {directNotes(folder).map(renderNote)}
-      {children(folder).map((child) => renderFolder(child, depth + 1))}
-    </section>
-  );
   return (
-    <div className="folder-note-tree">
-      {directNotes(root).map(renderNote)}
-      {children(root).map((folder) => renderFolder(folder, 0))}
+    <div className="folder-tree">
+      {render("", 0)}
+      {noteRows("", 0)}
     </div>
   );
 }
-
 function FolderIcon() {
   return (
     <svg className="folder-icon" viewBox="0 0 20 20" aria-hidden="true">

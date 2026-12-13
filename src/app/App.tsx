@@ -101,6 +101,8 @@ import {
   replaceMarkdownTable,
   titleFromBody,
   toggleTask,
+  inFolder,
+  isDailyFolder,
 } from "../note-utils";
 import { native } from "../services/native";
 import {
@@ -144,10 +146,6 @@ function pathIsInLibrary(path: string, library: string) {
   const root = normalizedFilePath(library);
   return file === root || file.startsWith(`${root}/`);
 }
-/** True for `folder` itself and every folder nested inside it. */
-function inFolder(candidate: string, folder: string) {
-  return candidate === folder || candidate.startsWith(`${folder}/`);
-}
 /**
  * After restoring a scroll position, move an off-screen caret to the first
  * visible line so typing continues where the reader was looking.
@@ -186,10 +184,6 @@ const formatTools: {
   { label: "Link", title: `Link (${modKey}K)`, run: insertLink },
 ];
 
-/** Daily imports are only accepted from the library's top-level Daily folder. */
-function isDailyFolder(folder: string) {
-  return inFolder(folder, "Daily");
-}
 
 export function App() {
   const quickCaptureSession = useRef(0);
@@ -206,10 +200,7 @@ export function App() {
   const [library, setLibrary] = useState<string | null>(null);
   const [libraryInitialized, setLibraryInitialized] = useState(false);
   const [libraryPaneWidth, setLibraryPaneWidth] = useState(() =>
-    loadPaneWidth(storageKeys.libraryPaneWidth, 232),
-  );
-  const [notePaneWidth, setNotePaneWidth] = useState(() =>
-    loadPaneWidth(storageKeys.notePaneWidth, 296),
+    loadPaneWidth(storageKeys.libraryPaneWidth, 272),
   );
   const [outlinePaneWidth, setOutlinePaneWidth] = useState(() =>
     loadPaneWidth(storageKeys.outlinePaneWidth, 280),
@@ -549,7 +540,6 @@ export function App() {
   );
   usePersistedPreference(storageKeys.templates, templates);
   usePersistedPreference(storageKeys.libraryPaneWidth, libraryPaneWidth);
-  usePersistedPreference(storageKeys.notePaneWidth, notePaneWidth);
   usePersistedPreference(storageKeys.outlinePaneWidth, outlinePaneWidth);
   const showQuickCapture = () => {
     void native.showQuickCapture().catch(() => {
@@ -1807,12 +1797,10 @@ export function App() {
   const paneWidth = (width: number, min: number, max: number, reserved: number) =>
     clamp(width, min, Math.max(min, Math.min(max, window.innerWidth - reserved)));
   const resizeLibraryPane = (width: number) =>
-    setLibraryPaneWidth(paneWidth(width, 180, 420, notePaneWidth + 420));
-  const resizeNotePane = (width: number) =>
-    setNotePaneWidth(paneWidth(width, 220, 520, libraryPaneWidth + 420));
+    setLibraryPaneWidth(paneWidth(width, 200, 420, 420));
   const resizeOutlinePane = (width: number) =>
     setOutlinePaneWidth(
-      paneWidth(width, 220, 520, libraryPaneWidth + notePaneWidth + 360),
+      paneWidth(width, 220, 520, libraryPaneWidth + 360),
     );
 
   return (
@@ -1821,7 +1809,6 @@ export function App() {
       style={
         {
           "--library-pane-width": `${libraryPaneWidth}px`,
-          "--note-pane-width": `${notePaneWidth}px`,
         } as React.CSSProperties
       }
     >
@@ -1859,6 +1846,61 @@ export function App() {
         onDeleteFolder={(folder) => void deleteFolder(folder)}
         onChangeLibrary={() => void selectLibrary()}
         onOpenSettings={() => setSettingsOpen(true)}
+        search={
+      <label className="top-search">
+        <svg
+          className="top-search-icon"
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+        >
+          <circle cx="7" cy="7" r="4.75" />
+          <path d="m10.5 10.5 3.25 3.25" />
+        </svg>
+        <input
+          id="note-search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && visibleNotes[0]) {
+              event.preventDefault();
+              openNote(visibleNotes[0]);
+            } else if (event.key === "Escape" && query) {
+              event.preventDefault();
+              setQuery("");
+            } else if (event.key === "ArrowDown") {
+              event.preventDefault();
+              document
+                .querySelector<HTMLElement>(".sidebar .nr-note-main")
+                ?.focus();
+            }
+          }}
+          placeholder="Search notes"
+        />
+        <kbd>{formatShortcut(shortcuts.search)}</kbd>
+      </label>
+        }
+        notes={notes}
+        renderNote={renderNote}
+        searching={Boolean(query.trim())}
+        list={
+          (query.trim() || filter.type === "favorites" || filter.type === "trash") && (
+            <NoteList
+              title={query.trim() ? "Results" : listTitle}
+              notes={visibleNotes}
+              activePath={activePath}
+              librarySelected={Boolean(library)}
+              emptyMessage={
+                librarySearch.error ??
+                (query.trim()
+                  ? librarySearch.loading
+                    ? "Searching…"
+                    : "No matching notes"
+                  : "No notes here yet.")
+              }
+              renderNote={renderNote}
+            />
+          )
+        }
         update={
           availableUpdate && (
             <button
@@ -1873,69 +1915,10 @@ export function App() {
       <ColumnResizeHandle
         className="library-pane-resizer"
         value={libraryPaneWidth}
-        min={180}
+        min={200}
         max={420}
         onChange={resizeLibraryPane}
         label="Resize library sidebar"
-      />
-      <ColumnResizeHandle
-        className="note-pane-resizer"
-        value={notePaneWidth}
-        min={220}
-        max={520}
-        onChange={resizeNotePane}
-        label="Resize note list"
-      />
-      <NoteList
-        title={listTitle}
-        search={
-          <label className="top-search">
-            <svg
-              className="top-search-icon"
-              viewBox="0 0 16 16"
-              aria-hidden="true"
-            >
-              <circle cx="7" cy="7" r="4.75" />
-              <path d="m10.5 10.5 3.25 3.25" />
-            </svg>
-            <input
-              id="note-search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && visibleNotes[0]) {
-                  event.preventDefault();
-                  openNote(visibleNotes[0]);
-                } else if (event.key === "Escape" && query) {
-                  event.preventDefault();
-                  setQuery("");
-                } else if (event.key === "ArrowDown") {
-                  event.preventDefault();
-                  document
-                    .querySelector<HTMLElement>(".note-list .nr-note-main")
-                    ?.focus();
-                }
-              }}
-              placeholder="Search notes"
-            />
-            <kbd>{formatShortcut(shortcuts.search)}</kbd>
-          </label>
-        }
-        notes={visibleNotes}
-        activePath={activePath}
-        folders={folders}
-        rootFolder={filter.type === "folder" ? filter.folder || "" : ""}
-        hierarchical={filter.type === "folder" && !query}
-        librarySelected={Boolean(library)}
-        emptyMessage={
-          librarySearch.error ??
-          (query.trim()
-            ? librarySearch.loading
-              ? "Searching…"
-              : "No matching notes"
-            : "No notes here yet.")
-        }
-        renderNote={renderNote}
       />
       <section className="workspace">
         {note ? (

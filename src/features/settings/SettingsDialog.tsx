@@ -1,4 +1,4 @@
-import { type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import "./settings.css";
 import { all as highlightLanguages } from "lowlight";
 import type { NoteSummary } from "../../app/types";
@@ -62,6 +62,32 @@ function ShortcutRecorder({
   );
 }
 
+type SettingsTab =
+  | "general"
+  | "appearance"
+  | "editor"
+  | "shortcuts"
+  | "capture";
+const settingsTabs: [SettingsTab, string, string][] = [
+  [
+    "general",
+    "General",
+    "M8 5.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4",
+  ],
+  [
+    "appearance",
+    "Appearance",
+    "M8 1.5a6.5 6.5 0 1 0 0 13z M8 1.5a6.5 6.5 0 0 1 0 13",
+  ],
+  ["editor", "Editor", "M5.5 4.5 2 8l3.5 3.5 M10.5 4.5 14 8l-3.5 3.5"],
+  [
+    "shortcuts",
+    "Shortcuts",
+    "M1.5 4.5h13v7h-13z M4 7h1 M7 7h2 M11 7h1 M5 9.5h6",
+  ],
+  ["capture", "Capture", "M3 2.5h10v11H3z M5.5 6h5 M5.5 8.5h5 M5.5 11h3"],
+];
+
 export function SettingsDialog({
   theme,
   onTheme,
@@ -103,6 +129,7 @@ export function SettingsDialog({
   onChangeLibrary: () => void;
   onClose: () => void;
 }) {
+  const [tab, setTab] = useState<SettingsTab>("general");
   const selectedDefault = quickImportTargets.some(
     (note) => note.path === quickImportDefaultPath,
   )
@@ -116,143 +143,189 @@ export function SettingsDialog({
       onClose={onClose}
     >
       <header>
-        <h2>Settings</h2>
+        <h2>{settingsTabs.find(([id]) => id === tab)?.[1]}</h2>
         <button aria-label="Close settings" onClick={onClose}>
           ×
         </button>
       </header>
-      <label className="setting-row">
-        Appearance
-        <select
-          value={theme}
-          onChange={(event) =>
-            onTheme(event.target.value as "system" | "light" | "dark")
-          }
-        >
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
-      </label>
-      <label className="setting-row">
-        Editor font
-        <select
-          value={editorFont}
-          onChange={(event) =>
-            onEditorFont(event.target.value === "sans" ? "sans" : "mono")
-          }
-        >
-          <option value="mono">Monospace</option>
-          <option value="sans">Sans-serif</option>
-        </select>
-      </label>
-      <fieldset className="palette-picker">
-        <legend>Palette</legend>
-        <div className="palette-options">
-          {paletteOptions.map(({ id, label }) => (
-            <label className="palette-option" data-palette={id} key={id}>
-              <input
-                type="radio"
-                name="palette"
-                value={id}
-                checked={palette === id}
-                onChange={() => onPalette(id)}
-              />
-              <span className="palette-swatch" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-              </span>
-              <span>{label}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <section className="quick-import-settings">
-        <h3>Quick capture imports</h3>
-        <p>
-          Preselect a work log or any other note whenever you import a Daily
-          capture. You can still choose another note or make a separate note in
-          any folder.
-        </p>
-        <label className="setting-row">
-          <span>Default import note</span>
-          <select
-            value={selectedDefault}
-            onChange={(event) => onQuickImportDefaultPath(event.target.value)}
+      <div
+        className="settings-tabs"
+        role="tablist"
+        aria-label="Settings sections"
+      >
+        {settingsTabs.map(([id, label, icon]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
           >
-            <option value="">Choose each time</option>
-            <CascadingNoteOptions targets={quickImportTargets} />
-          </select>
-        </label>
-      </section>
-      <section className="template-settings">
-        <h3>Templates & daily notes</h3>
-        <p>
-          Create reusable Markdown templates. Today creates a dated note in your
-          Daily folder from the Daily note template.
-        </p>
-        <button type="button" onClick={onManageTemplates}>
-          Manage templates
-        </button>
-      </section>
-      <section className="shortcut-settings">
-        <h3>Keyboard shortcuts</h3>
-        <p>Click a shortcut and press its new combination.</p>
-        {(Object.keys(shortcutLabels) as ShortcutId[]).map((id) => (
-          <label key={id} className="setting-row">
-            <span>{shortcutLabels[id]}</span>
-            <ShortcutRecorder
-              value={shortcuts[id]}
-              onChange={(value) => onShortcuts({ ...shortcuts, [id]: value })}
-            />
-          </label>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d={icon} />
+            </svg>
+            {label}
+          </button>
         ))}
-        <p className="shortcut-status">{quickCaptureStatus}</p>
-      </section>
-      <section className="code-language-docs">
-        <h3>Code blocks</h3>
-        <p>
-          Use a language after the opening fence, for example{" "}
-          <code>```typescript</code>. The full Highlight.js grammar set is
-          included.
-        </p>
-        <details>
-          <summary>
-            {codeBlockLanguages.length} supported language names
-          </summary>
-          <div>
-            {codeBlockLanguages.map((language) => (
-              <code key={language}>{language}</code>
+      </div>
+      {tab === "general" && (
+        <>
+          <section className="settings-library">
+            <h3>Library</h3>
+            <p title={library ?? undefined}>
+              {library || "No library selected"}
+            </p>
+            <button onClick={onChangeLibrary}>Change library</button>
+          </section>
+          <section className="template-settings">
+            <h3>Templates & daily notes</h3>
+            <p>
+              Create reusable Markdown templates. Today creates a dated note in
+              your Daily folder from the Daily note template.
+            </p>
+            <button type="button" onClick={onManageTemplates}>
+              Manage templates
+            </button>
+          </section>
+          <section className="settings-updates">
+            <h3>Updates</h3>
+            <p>Check GitHub for the latest signed Margin release.</p>
+            <button
+              type="button"
+              onClick={onCheckForUpdates}
+              disabled={updateState === "checking"}
+            >
+              {updateState === "checking" ? "Checking…" : "Check for updates"}
+            </button>
+            {updateMessage && (
+              <p
+                className="settings-update-status"
+                role="status"
+                aria-live="polite"
+              >
+                {updateMessage}
+              </p>
+            )}
+          </section>
+        </>
+      )}
+      {tab === "appearance" && (
+        <>
+          <label className="setting-row">
+            Appearance
+            <select
+              value={theme}
+              onChange={(event) =>
+                onTheme(event.target.value as "system" | "light" | "dark")
+              }
+            >
+              <option value="system">System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </label>
+          <fieldset className="palette-picker">
+            <legend>Palette</legend>
+            <div className="palette-options">
+              {paletteOptions.map(({ id, label }) => (
+                <label className="palette-option" data-palette={id} key={id}>
+                  <input
+                    type="radio"
+                    name="palette"
+                    value={id}
+                    checked={palette === id}
+                    onChange={() => onPalette(id)}
+                  />
+                  <span className="palette-swatch" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className="setting-row">
+            Editor font
+            <select
+              value={editorFont}
+              onChange={(event) =>
+                onEditorFont(event.target.value === "sans" ? "sans" : "mono")
+              }
+            >
+              <option value="mono">Monospace</option>
+              <option value="sans">Sans-serif</option>
+            </select>
+          </label>
+        </>
+      )}
+      {tab === "editor" && (
+        <>
+          <section className="code-language-docs">
+            <h3>Code blocks</h3>
+            <p>
+              Use a language after the opening fence, for example{" "}
+              <code>```typescript</code>. The full Highlight.js grammar set is
+              included.
+            </p>
+            <details>
+              <summary>
+                {codeBlockLanguages.length} supported language names
+              </summary>
+              <div>
+                {codeBlockLanguages.map((language) => (
+                  <code key={language}>{language}</code>
+                ))}
+              </div>
+            </details>
+          </section>
+        </>
+      )}
+      {tab === "shortcuts" && (
+        <>
+          <section className="shortcut-settings">
+            <h3>Keyboard shortcuts</h3>
+            <p>Click a shortcut and press its new combination.</p>
+            {(Object.keys(shortcutLabels) as ShortcutId[]).map((id) => (
+              <label key={id} className="setting-row">
+                <span>{shortcutLabels[id]}</span>
+                <ShortcutRecorder
+                  value={shortcuts[id]}
+                  onChange={(value) =>
+                    onShortcuts({ ...shortcuts, [id]: value })
+                  }
+                />
+              </label>
             ))}
-          </div>
-        </details>
-      </section>
-      <section className="settings-updates">
-        <h3>Updates</h3>
-        <p>Check GitHub for the latest signed Margin release.</p>
-        <button
-          type="button"
-          onClick={onCheckForUpdates}
-          disabled={updateState === "checking"}
-        >
-          {updateState === "checking" ? "Checking…" : "Check for updates"}
-        </button>
-        {updateMessage && (
-          <p
-            className="settings-update-status"
-            role="status"
-            aria-live="polite"
-          >
-            {updateMessage}
-          </p>
-        )}
-      </section>
-      <section className="settings-library">
-        <h3>Library</h3>
-        <p title={library ?? undefined}>{library || "No library selected"}</p>
-        <button onClick={onChangeLibrary}>Change library</button>
-      </section>
+            <p className="shortcut-status">{quickCaptureStatus}</p>
+          </section>
+        </>
+      )}
+      {tab === "capture" && (
+        <>
+          <section className="quick-import-settings">
+            <h3>Quick capture imports</h3>
+            <p>
+              Preselect a work log or any other note whenever you import a Daily
+              capture. You can still choose another note or make a separate note
+              in any folder.
+            </p>
+            <label className="setting-row">
+              <span>Default import note</span>
+              <select
+                value={selectedDefault}
+                onChange={(event) =>
+                  onQuickImportDefaultPath(event.target.value)
+                }
+              >
+                <option value="">Choose each time</option>
+                <CascadingNoteOptions targets={quickImportTargets} />
+              </select>
+            </label>
+          </section>
+        </>
+      )}
     </Modal>
   );
 }

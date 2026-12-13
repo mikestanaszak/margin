@@ -1,51 +1,38 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { NoteSummary } from "../../app/types";
-import { FolderNoteTree } from "./LibraryNavigation";
 
 export const noteListVirtualizationThreshold = 120;
 export const virtualNoteRowHeight = 92;
 
-export function shouldVirtualizeNoteList(
-  count: number,
-  isHierarchicalFolderView: boolean,
-) {
-  return !isHierarchicalFolderView && count >= noteListVirtualizationThreshold;
+export function shouldVirtualizeNoteList(count: number) {
+  return count >= noteListVirtualizationThreshold;
 }
 
 type NoteListProps = {
   title: string;
   notes: NoteSummary[];
   activePath: string | null;
-  folders: string[];
-  rootFolder: string;
-  hierarchical: boolean;
   librarySelected: boolean;
   emptyMessage?: string;
   renderNote: (note: NoteSummary) => React.ReactNode;
-  /** The library search field, shown under the list title. */
-  search?: React.ReactNode;
 };
 
+/** A flat list of note cards: search results, Favorites, or Trash. */
 export function NoteList({
   title,
   notes,
   activePath,
-  folders,
-  rootFolder,
-  hierarchical,
   librarySelected,
   emptyMessage = "No notes here yet.",
   renderNote,
-  search,
 }: NoteListProps) {
   return (
-    <section className="note-list" onKeyDown={moveBetweenNotes}>
-      <header data-tauri-drag-region>
-        <h1>{title}</h1>
-        <span>{notes.length}</span>
-      </header>
-      {search}
-      {shouldVirtualizeNoteList(notes.length, hierarchical) ? (
+    <section className="note-list">
+      <div className="section-heading">
+        <p className="section-label">{title}</p>
+        <small>{notes.length}</small>
+      </div>
+      {shouldVirtualizeNoteList(notes.length) ? (
         <VirtualNoteList
           notes={notes}
           activePath={activePath}
@@ -53,16 +40,7 @@ export function NoteList({
         />
       ) : (
         <div className="notes">
-          {hierarchical ? (
-            <FolderNoteTree
-              root={rootFolder}
-              folders={folders}
-              notes={notes}
-              renderNote={renderNote}
-            />
-          ) : (
-            notes.map(renderNote)
-          )}
+          {notes.map(renderNote)}
           {librarySelected && !notes.length && (
             <p className="empty-list" role="status">
               {emptyMessage}
@@ -75,7 +53,7 @@ export function NoteList({
 }
 
 /** Up and Down move focus between note cards; Enter opens the focused one. */
-function moveBetweenNotes(event: React.KeyboardEvent<HTMLElement>) {
+export function moveBetweenNotes(event: React.KeyboardEvent<HTMLElement>) {
   if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
   const target = event.target as HTMLElement;
   if (!target.classList.contains("nr-note-main")) return;

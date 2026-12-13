@@ -12,7 +12,6 @@ export const storageKeys = {
   quickImportDefault: "markdown-notes.quick-import-default",
   templates: templatesStorageKey,
   libraryPaneWidth: "markdown-notes.library-pane-width",
-  notePaneWidth: "markdown-notes.note-pane-width",
   outlinePaneWidth: "markdown-notes.outline-pane-width",
   splitRatio: "markdown-notes.split-ratio",
   editorFont: "margin.editor-font",
