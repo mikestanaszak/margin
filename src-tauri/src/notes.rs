@@ -54,8 +54,11 @@ fn modified_seconds(path: &Path) -> u64 {
 /// and Dropbox touch modification times or rewrite identical bytes, which must
 /// not look like an outside edit.
 fn file_revision(contents: &str) -> String {
-    let digest = Sha256::digest(contents.as_bytes());
-    format!("{}:{digest:x}", contents.len())
+    let digest: String = Sha256::digest(contents.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("{}:{digest}", contents.len())
 }
 
 pub(crate) fn now_rfc3339() -> String {

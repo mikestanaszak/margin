@@ -12,7 +12,7 @@ export default defineConfig({
   envPrefix: ["VITE_", "TAURI_"],
   build: {
     manifest: true,
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         main: "index.html",
         capture: "capture.html",

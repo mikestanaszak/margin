@@ -8,7 +8,7 @@ afterEach(() => {
   delete document.documentElement.dataset.theme;
 });
 
-describe.sequential("Mermaid renderer integration", () => {
+describe("Mermaid renderer integration", () => {
   it("renders a valid diagram with strict link handling", async () => {
     render(
       <MermaidDiagram

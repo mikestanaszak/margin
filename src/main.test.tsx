@@ -741,7 +741,7 @@ describe("ranked discovery presentation", () => {
     );
     try {
       render(<App />);
-      fireEvent.click(await screen.findByRole("button", { name: "Trash 1" }));
+      fireEvent.click(await screen.findByRole("button", { name: /^Trash\s*1$/ }));
       fireEvent.change(screen.getByPlaceholderText("Search notes"), {
         target: { value: "alpha" },
       });
@@ -909,7 +909,7 @@ describe("navigation structures and safety dialogs", () => {
     const onAddSubfolder = vi.fn();
     const onRename = vi.fn();
     render(<FolderTree folders={["Work", "Work/Research"]} counts={{ Work: 1, "Work/Research": 1 }} collapsed={[]} onSelect={() => undefined} onToggle={() => undefined} onAddSubfolder={onAddSubfolder} onRename={onRename} onDelete={() => undefined} />);
-    fireEvent.doubleClick(screen.getByRole("button", { name: "Work 1" }));
+    fireEvent.doubleClick(screen.getByRole("button", { name: /^Work\s*1$/ }));
     fireEvent.click(screen.getByRole("button", { name: "Add subfolder to Work" }));
     expect(onRename).toHaveBeenCalledWith("Work");
     expect(onAddSubfolder).toHaveBeenCalledWith("Work");
