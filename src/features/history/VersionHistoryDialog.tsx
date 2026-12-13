@@ -49,7 +49,11 @@ export function VersionHistoryDialog({
     };
   }, [notePath, libraryPath, selected]);
   return (
-    <Modal className="version-history" label="Version history" onClose={onClose}>
+    <Modal
+      className="version-history"
+      label="Version history"
+      onClose={onClose}
+    >
       <header>
         <h2>Version history</h2>
         <p>{noteTitle}</p>

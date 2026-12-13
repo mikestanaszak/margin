@@ -29,7 +29,7 @@ type NoteSessionState = {
   editorSession: number;
 };
 
-type NoteSessionAction =
+export type NoteSessionAction =
   | { type: "cleared" }
   | { type: "loadRequested" }
   | { type: "loadSucceeded"; note: NoteDocument }

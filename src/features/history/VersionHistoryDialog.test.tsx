@@ -1,16 +1,18 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-const invoke = vi.hoisted(() => vi.fn((command: string) =>
-  Promise.resolve(
-    command === "list_note_versions"
-      ? [
-          { id: "2000.md", saved: 2000 },
-          { id: "1000.md", saved: 1000 },
-        ]
-      : "# Plan\n\nEarlier text\n",
+const invoke = vi.hoisted(() =>
+  vi.fn((command: string) =>
+    Promise.resolve(
+      command === "list_note_versions"
+        ? [
+            { id: "2000.md", saved: 2000 },
+            { id: "1000.md", saved: 1000 },
+          ]
+        : "# Plan\n\nEarlier text\n",
+    ),
   ),
-));
+);
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 
 import { VersionHistoryDialog } from "./VersionHistoryDialog";
@@ -38,7 +40,9 @@ describe("Version history", () => {
         libraryPath: "/library",
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Restore this version" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Restore this version" }),
+    );
     expect(onRestore).toHaveBeenCalledWith("# Plan\n\nEarlier text\n", 1000);
   });
 });
