@@ -57,7 +57,12 @@ import {
   initialNoteSessionState,
   noteSessionReducer,
 } from "../features/note-session/note-session";
+import {
+  pathIsInLibrary,
+  useSaveQueue,
+} from "../features/note-session/useSaveQueue";
 import { MemoizedMarkdownPreview } from "../features/preview/MarkdownPreview";
+import { VersionHistoryDialog } from "../features/history/VersionHistoryDialog";
 import {
   extractOutlineItems,
   Outline,
@@ -97,7 +102,6 @@ import {
   matchesShortcut,
   nativeShortcut,
   parseMarkdownTables,
-  rebaseServerRewrite,
   replaceMarkdownTable,
   titleFromBody,
   toggleTask,
@@ -132,20 +136,7 @@ type Filter = {
   type: "all" | "today" | "favorites" | "trash" | "folder";
   folder?: string;
 };
-type FailedSaveRecovery = {
-  draft: NoteDocument;
-  libraryPath: string;
-  message: string;
-};
 
-function normalizedFilePath(path: string) {
-  return path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-}
-function pathIsInLibrary(path: string, library: string) {
-  const file = normalizedFilePath(path);
-  const root = normalizedFilePath(library);
-  return file === root || file.startsWith(`${root}/`);
-}
 /**
  * After restoring a scroll position, move an off-screen caret to the first
  * visible line so typing continues where the reader was looking.
@@ -214,10 +205,6 @@ export function App() {
     initialNoteSessionState,
   );
   const note = noteSession.draft;
-  const [pendingSaveCount, setPendingSaveCount] = useState(0);
-  const [failedSaveRecoveries, setFailedSaveRecoveries] = useState<
-    Map<string, FailedSaveRecovery>
-  >(() => new Map());
   const [filter, setFilter] = useState<Filter>({ type: "all" });
   const [query, setQuery] = useState("");
   const [backlinks, setBacklinks] = useState<NoteSummary[]>([]);
@@ -251,6 +238,7 @@ export function App() {
     isTrashed: boolean;
     isDaily: boolean;
   } | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [collapsedFolders, setCollapsedFolders] = useState<string[]>([]);
   const [openedMarkdownPath, setOpenedMarkdownPath] = useState<string | null>(
     null,
@@ -308,94 +296,61 @@ export function App() {
   const activePathRef = useRef<string | null>(null);
   const libraryRef = useRef<string | null>(null);
   const noteRef = useRef<NoteDocument | null>(null);
-  const noteBaselines = useRef(new Map<string, NoteDocument>());
-  const savedPathAliases = useRef(new Map<string, string>());
-  const saveQueueKeys = useRef(new Map<string, string>());
   const pendingOpenedMarkdown = useRef<string[]>([]);
   const noteLoadGeneration = useRef(0);
   const refreshGeneration = useRef(0);
   const refreshCoordinator = useRef<ReturnType<
     typeof createRefreshCoordinator
   > | null>(null);
-  const saveQueues = useRef(new Map<string, Promise<boolean>>());
-  const latestSaveDrafts = useRef(new Map<string, NoteDocument>());
-  const failedSaveRecoveriesRef = useRef(new Map<string, FailedSaveRecovery>());
-  const enqueueSaveRef = useRef<(draft: NoteDocument) => Promise<boolean>>(
-    async () => false,
-  );
-  const lastReportedDirty = useRef<boolean | null>(null);
-  const latestQuitRequestId = useRef(0);
-  const activeQuitRequestId = useRef<number | null>(null);
-  const quitFlushTail = useRef(Promise.resolve());
   const internallyMovedPath = useRef<string | null>(null);
   // A freshly created blank note opens with its title selected for typing.
   const selectTitleOf = useRef<string | null>(null);
   const registeredCaptureShortcut = useRef(defaultShortcuts.quickCapture);
   const viewScrollRatios = useRef(new Map<string, number>());
-  const setFailedSaveRecovery = useCallback(
-    (queueKey: string, recovery: FailedSaveRecovery | null) => {
-      const next = new Map(failedSaveRecoveriesRef.current);
-      if (recovery) next.set(queueKey, recovery);
-      else next.delete(queueKey);
-      failedSaveRecoveriesRef.current = next;
-      setFailedSaveRecoveries(next);
-    },
-    [],
-  );
-  const queueKeyForPath = useCallback((path: string) => {
-    const aliasedPath = savedPathAliases.current.get(path) ?? path;
-    return (
-      saveQueueKeys.current.get(path) ??
-      saveQueueKeys.current.get(aliasedPath) ??
-      aliasedPath
-    );
-  }, []);
-  const rememberLatestDraft = useCallback(
-    (draft: NoteDocument) => {
-      const ownedDraft = { ...draft, tags: [...draft.tags] };
-      latestSaveDrafts.current.set(
-        queueKeyForPath(ownedDraft.path),
-        ownedDraft,
+  const {
+    failedSaveRecoveries,
+    failedSaveRecoveriesRef,
+    setFailedSaveRecovery,
+    noteBaselines,
+    saveQueues,
+    latestSaveDrafts,
+    queueKeyForPath,
+    rememberLatestDraft,
+    retireOwnedDraft,
+    draftIsUnsaved,
+    enqueueSave,
+    enqueueSaveRef,
+  } = useSaveQueue({
+    note,
+    conflict,
+    libraryRef,
+    activePathRef,
+    noteRef,
+    baseline,
+    internallyMovedPath,
+    dispatchNoteSession,
+    setStatus,
+    setActivePath,
+    onSaved: (saved, [originalPath, previousPath]) => {
+      setFavorites((current) =>
+        current.map((path) => (path === previousPath ? saved.path : path)),
       );
-      return ownedDraft;
+      const updateSummary = (item: NoteSummary) =>
+        item.path === originalPath ||
+        item.path === previousPath ||
+        item.path === saved.path
+          ? {
+              ...item,
+              path: saved.path,
+              title: saved.title,
+              tags: saved.tags,
+              updated: saved.updated,
+            }
+          : item;
+      setNotes((current) => current.map(updateSummary));
+      setTrashNotes((current) => current.map(updateSummary));
     },
-    [queueKeyForPath],
-  );
-  const retireOwnedDraft = useCallback(
-    (queueKey: string, candidate: NoteDocument) => {
-      if (latestSaveDrafts.current.get(queueKey) !== candidate) return false;
-      latestSaveDrafts.current.delete(queueKey);
-
-      const retiredPaths = new Set<string>();
-      for (const [path, mappedQueueKey] of saveQueueKeys.current) {
-        if (mappedQueueKey !== queueKey) continue;
-        retiredPaths.add(path);
-        saveQueueKeys.current.delete(path);
-      }
-      for (const [path, savedPath] of savedPathAliases.current) {
-        if (!retiredPaths.has(path) && !retiredPaths.has(savedPath)) continue;
-        savedPathAliases.current.delete(path);
-      }
-      return true;
-    },
-    [],
-  );
-  /** Resolves a draft to its latest saved path and the baseline stored there. */
-  const savedStateFor = useCallback((draft: NoteDocument) => {
-    const path = savedPathAliases.current.get(draft.path) ?? draft.path;
-    const savedBaseline =
-      noteBaselines.current.get(path) ??
-      noteBaselines.current.get(draft.path) ??
-      null;
-    return { path, baseline: savedBaseline };
-  }, []);
-  const draftIsUnsaved = useCallback(
-    (draft: NoteDocument) => {
-      const saved = savedStateFor(draft);
-      return hasUnsavedChanges({ ...draft, path: saved.path }, saved.baseline);
-    },
-    [savedStateFor],
-  );
+  });
   /**
    * Every user navigation goes through here so the outgoing note's pending
    * edits are queued for saving before its autosave timer is torn down.
@@ -826,7 +781,7 @@ export function App() {
   }, [mode, note?.path, noteSession.editorSession]);
   /** Runs a keyboard or menu command; returns false when it does not apply. */
   const runCommand = (command: MenuCommand) => {
-    if (!note && ["save", "view", "outline", "editMode", "splitMode", "previewMode"].includes(command))
+    if (!note && ["save", "history", "view", "outline", "editMode", "splitMode", "previewMode"].includes(command))
       return false;
     if (command === "quickCapture") showQuickCapture();
     else if (command === "newNote") void createNote();
@@ -841,6 +796,7 @@ export function App() {
     else if (command === "outline") setOutlineOpen((value) => !value);
     else if (command === "settings") setSettingsOpen(true);
     else if (command === "changeLibrary") void selectLibrary();
+    else if (command === "history") setHistoryOpen(isManagedNote);
     return true;
   };
   const runMenuCommand = useRef(runCommand);
@@ -962,6 +918,44 @@ export function App() {
       setStatus(`Could not create note: ${String(error)}`);
     }
   };
+  const createNoteRef = useRef(createNote);
+  createNoteRef.current = createNote;
+  /** Creates the note a `[[Title]]` link names, beside the linking note. */
+  const createLinkedNote = useCallback(
+    async (title: string) => {
+      const current = noteRef.current;
+      const folder =
+        notes.find((item) => current && item.path === current.path)?.folder ||
+        null;
+      await createNoteRef.current(folder, `# ${title.trim()}\n\n`);
+      setMode((mode) => (mode === "preview" ? "edit" : mode));
+    },
+    [notes],
+  );
+  /** Replaces the open note with an earlier version, keeping the current one in history first. */
+  const restoreVersion = async (body: string, saved: number) => {
+    const current = noteRef.current;
+    if (!current || !library) return;
+    setHistoryOpen(false);
+    try {
+      if (
+        hasUnsavedChanges(current, baseline.current) &&
+        !(await enqueueSaveRef.current(current))
+      )
+        return;
+      await native.snapshotNote(current.path, library);
+      applyEdit(current.path, (draft) => ({
+        ...draft,
+        body,
+        title: titleFromBody(body),
+      }));
+      setStatus(
+        `Restored the version from ${new Date(saved).toLocaleString()}`,
+      );
+    } catch (error) {
+      setStatus(`Could not restore that version: ${String(error)}`);
+    }
+  };
   const openToday = async () => {
     const title = todayTitle();
     const existing = notes.find(
@@ -1011,200 +1005,6 @@ export function App() {
       setStatus(`Could not rename folder: ${String(error)}`);
     }
   };
-  const saveNote = async (
-    draft: NoteDocument,
-    queueKey: string,
-    saveLibrary: string | null,
-  ) => {
-    if (!saveLibrary || !pathIsInLibrary(draft.path, saveLibrary)) return true;
-    const originalPath = draft.path;
-    const { path: previousPath, baseline: currentBaseline } =
-      savedStateFor(draft);
-    const noteToSave = {
-      ...draft,
-      path: previousPath,
-      revision:
-        currentBaseline?.path === previousPath
-          ? currentBaseline.revision
-          : draft.revision,
-    };
-    if (!hasUnsavedChanges(noteToSave, currentBaseline)) {
-      setFailedSaveRecovery(queueKey, null);
-      return true;
-    }
-    try {
-      const saveBelongsToActiveNote = () =>
-        activePathRef.current === previousPath ||
-        activePathRef.current === originalPath;
-      const startedActive = saveBelongsToActiveNote();
-      if (startedActive) {
-        dispatchNoteSession({ type: "saveRequested" });
-        setStatus("Saving…");
-      }
-      const result = await native.saveNote(noteToSave, saveLibrary);
-      const isStillActive = saveBelongsToActiveNote();
-      if (result.status === "conflict") {
-        setFailedSaveRecovery(queueKey, null);
-        dispatchNoteSession({
-          type: "saveConflicted",
-          disk: result.disk,
-          mine: latestSaveDrafts.current.get(queueKey) ?? noteToSave,
-          path: previousPath,
-          libraryPath: saveLibrary,
-        });
-        if (isStillActive) setStatus("Save conflict: the note changed on disk");
-        return false;
-      }
-      if (result.status === "error") {
-        const recoveryDraft =
-          latestSaveDrafts.current.get(queueKey) ??
-          (isStillActive && noteRef.current?.path === originalPath
-            ? noteRef.current
-            : noteToSave);
-        setFailedSaveRecovery(queueKey, {
-          draft: recoveryDraft,
-          libraryPath: saveLibrary,
-          message: result.message,
-        });
-        if (isStillActive) {
-          dispatchNoteSession({
-            type: "saveFailed",
-            message: result.message,
-          });
-          setStatus(`Save failed: ${result.message}`);
-        }
-        return false;
-      }
-      const saved = result.note;
-      setFailedSaveRecovery(queueKey, null);
-      const pathChanged = saved.path !== previousPath;
-      const priorAliases = [...savedPathAliases.current];
-      const aliasedPaths = new Set([originalPath, previousPath]);
-      let foundEarlierAlias = true;
-      while (foundEarlierAlias) {
-        foundEarlierAlias = false;
-        for (const [path, target] of priorAliases) {
-          if (!aliasedPaths.has(target) || aliasedPaths.has(path)) continue;
-          aliasedPaths.add(path);
-          foundEarlierAlias = true;
-        }
-      }
-      for (const path of aliasedPaths) {
-        if (path === saved.path) savedPathAliases.current.delete(path);
-        else savedPathAliases.current.set(path, saved.path);
-        saveQueueKeys.current.set(path, queueKey);
-        if (path !== saved.path) noteBaselines.current.delete(path);
-      }
-      saveQueueKeys.current.set(saved.path, queueKey);
-      noteBaselines.current.set(saved.path, saved);
-      const ownedDraft = latestSaveDrafts.current.get(queueKey);
-      if (ownedDraft)
-        latestSaveDrafts.current.set(queueKey, {
-          ...ownedDraft,
-          body: rebaseServerRewrite(
-            noteToSave.body,
-            saved.body,
-            ownedDraft.body,
-          ),
-          path: saved.path,
-          revision: saved.revision,
-          updated: saved.updated,
-          created: saved.created,
-          updated_at: saved.updated_at,
-        });
-      if (isStillActive) {
-        activePathRef.current = saved.path;
-        baseline.current = saved;
-        if (pathChanged) {
-          internallyMovedPath.current = saved.path;
-          setActivePath(saved.path);
-        }
-      }
-      setFavorites((current) =>
-        current.map((path) => (path === previousPath ? saved.path : path)),
-      );
-      dispatchNoteSession({
-        type: "saveSucceeded",
-        note: saved,
-        previousPath,
-        savedDraft: noteToSave,
-      });
-      const updateSummary = (item: NoteSummary) =>
-        item.path === originalPath ||
-        item.path === previousPath ||
-        item.path === saved.path
-          ? {
-              ...item,
-              path: saved.path,
-              title: saved.title,
-              tags: saved.tags,
-              updated: saved.updated,
-            }
-          : item;
-      setNotes((current) => current.map(updateSummary));
-      setTrashNotes((current) => current.map(updateSummary));
-      if (isStillActive) setStatus("Saved");
-      return true;
-    } catch (error) {
-      const recoveryDraft =
-        latestSaveDrafts.current.get(queueKey) ??
-        (noteRef.current?.path === originalPath ? noteRef.current : noteToSave);
-      setFailedSaveRecovery(queueKey, {
-        draft: recoveryDraft,
-        libraryPath: saveLibrary,
-        message: String(error),
-      });
-      if (activePathRef.current === draft.path) {
-        dispatchNoteSession({
-          type: "saveFailed",
-          message: String(error),
-        });
-        setStatus(`Save failed: ${String(error)}`);
-      }
-      return false;
-    }
-  };
-  const enqueueSave = (
-    draft: NoteDocument,
-    saveLibrary = libraryRef.current,
-  ) => {
-    const queuedDraft = rememberLatestDraft(draft);
-    const queueKey = queueKeyForPath(queuedDraft.path);
-    const previous = saveQueues.current.get(queueKey) ?? Promise.resolve();
-    const queued = previous
-      .catch(() => undefined)
-      .then(async (previousSaved) => {
-        // Already-queued work must not silently retry a failed save or conflict.
-        if (previousSaved === false) return false;
-        if (!saveLibrary || !pathIsInLibrary(queuedDraft.path, saveLibrary)) {
-          retireOwnedDraft(queueKey, queuedDraft);
-          return true;
-        }
-        // An earlier queue entry may already have saved the newest draft and
-        // retired its aliases. Never replay that entry's captured old path.
-        let nextDraft = latestSaveDrafts.current.get(queueKey);
-        if (!nextDraft) return true;
-        while (true) {
-          if (!(await saveNote(nextDraft, queueKey, saveLibrary))) return false;
-          const latestDraft = latestSaveDrafts.current.get(queueKey);
-          if (!latestDraft) return true;
-          if (!draftIsUnsaved(latestDraft)) {
-            retireOwnedDraft(queueKey, latestDraft);
-            return true;
-          }
-          nextDraft = { ...latestDraft, tags: [...latestDraft.tags] };
-        }
-      });
-    setPendingSaveCount((count) => count + 1);
-    saveQueues.current.set(queueKey, queued);
-    void queued.finally(() => {
-      if (saveQueues.current.get(queueKey) === queued)
-        saveQueues.current.delete(queueKey);
-      setPendingSaveCount((count) => Math.max(0, count - 1));
-    });
-    return queued;
-  };
-  enqueueSaveRef.current = enqueueSave;
   const duplicateNote = async (source: Pick<NoteSummary, "path">) => {
     if (!library) return;
     try {
@@ -1508,7 +1308,7 @@ export function App() {
       if (link.kind === "wiki") {
         const target = noteForWikiTitle(link.title, notes);
         if (target) openLinkedNote(target);
-        else setStatus(`No note is titled “${link.title}”`);
+        else void createLinkedNote(link.title);
         return;
       }
       const target = noteForMarkdownLink(link.href, current.path, notes);
@@ -1516,7 +1316,7 @@ export function App() {
       else if (!link.href.startsWith("#"))
         openExternalLink(link.href, setStatus);
     },
-    [notes, openLinkedNote],
+    [notes, openLinkedNote, createLinkedNote],
   );
   const linkTargets = useMemo(
     () =>
@@ -1593,6 +1393,7 @@ export function App() {
         notePath={note.path}
         notes={notes}
         onOpen={openLinkedNote}
+        onCreateNote={createLinkedNote}
         onOpenExternalError={setStatus}
         editable={isManagedNote}
         onEditTable={isManagedNote ? setTableEditorIndex : () => undefined}
@@ -1603,134 +1404,6 @@ export function App() {
     note && hasUnsavedChanges(note, baseline.current),
   );
   const failedSaveRecovery = failedSaveRecoveries.values().next().value;
-  useEffect(() => {
-    if (!note) return;
-    const queueKey = queueKeyForPath(note.path);
-    const ownedDraft = latestSaveDrafts.current.get(queueKey);
-    if (
-      !ownedDraft ||
-      saveQueues.current.has(queueKey) ||
-      failedSaveRecoveriesRef.current.has(queueKey)
-    )
-      return;
-    const currentPath = savedStateFor(note).path;
-    if (
-      !draftIsUnsaved(note) &&
-      !hasUnsavedChanges(
-        {
-          ...ownedDraft,
-          path:
-            savedPathAliases.current.get(ownedDraft.path) ?? ownedDraft.path,
-        },
-        { ...note, path: currentPath },
-      )
-    )
-      retireOwnedDraft(queueKey, ownedDraft);
-  }, [
-    draftIsUnsaved,
-    failedSaveRecoveries,
-    note,
-    pendingSaveCount,
-    queueKeyForPath,
-    retireOwnedDraft,
-    savedStateFor,
-  ]);
-  const nativeDirty =
-    activeNoteDirty ||
-    pendingSaveCount > 0 ||
-    failedSaveRecoveries.size > 0 ||
-    Boolean(conflict);
-  useEffect(() => {
-    if (lastReportedDirty.current === nativeDirty) return;
-    lastReportedDirty.current = nativeDirty;
-    void native.setDirtyState(nativeDirty).catch(() => {
-      if (lastReportedDirty.current === nativeDirty)
-        lastReportedDirty.current = null;
-    });
-  }, [nativeDirty]);
-  useEffect(() => {
-    let disposed = false;
-    let unlistenRequest: (() => void) | undefined;
-    let unlistenCancellation: (() => void) | undefined;
-    void listen<{ requestId: number }>("margin://request-quit", (event) => {
-      const requestId = event.payload.requestId;
-      if (
-        !Number.isSafeInteger(requestId) ||
-        requestId <= 0 ||
-        requestId <= latestQuitRequestId.current
-      )
-        return;
-      latestQuitRequestId.current = requestId;
-      activeQuitRequestId.current = requestId;
-      quitFlushTail.current = quitFlushTail.current
-        .catch(() => undefined)
-        .then(async () => {
-          const requestIsActive = () =>
-            !disposed &&
-            requestId === latestQuitRequestId.current &&
-            requestId === activeQuitRequestId.current;
-          if (!requestIsActive()) return;
-
-          const unsavedManagedNote = () => {
-            const currentNote = noteRef.current;
-            const currentLibrary = libraryRef.current;
-            return currentNote &&
-              currentLibrary &&
-              pathIsInLibrary(currentNote.path, currentLibrary) &&
-              hasUnsavedChanges(currentNote, baseline.current)
-              ? currentNote
-              : null;
-          };
-          let saved = true;
-          while (saved && requestIsActive()) {
-            const currentNote = unsavedManagedNote();
-            if (currentNote)
-              saved = (await enqueueSaveRef.current(currentNote)) && saved;
-
-            while (requestIsActive() && saveQueues.current.size > 0) {
-              const pending = [...new Set(saveQueues.current.values())];
-              const results = await Promise.all(
-                pending.map((queue) => queue.catch(() => false)),
-              );
-              if (!requestIsActive()) break;
-              saved = results.every(Boolean) && saved;
-              await Promise.resolve();
-            }
-
-            if (!requestIsActive() || !saved) break;
-            if (!unsavedManagedNote() && saveQueues.current.size === 0) break;
-          }
-
-          if (!requestIsActive()) return;
-          saved = saved && failedSaveRecoveriesRef.current.size === 0;
-          activeQuitRequestId.current = null;
-          await native
-            .completeQuitRequest(requestId, saved)
-            .catch(() => undefined);
-        });
-    }).then((removeListener) => {
-      if (disposed) removeListener();
-      else unlistenRequest = removeListener;
-    });
-    void listen<{ requestId: number }>("margin://cancel-quit", (event) => {
-      const requestId = event.payload.requestId;
-      if (
-        Number.isSafeInteger(requestId) &&
-        requestId > 0 &&
-        activeQuitRequestId.current === requestId
-      )
-        activeQuitRequestId.current = null;
-    }).then((removeListener) => {
-      if (disposed) removeListener();
-      else unlistenCancellation = removeListener;
-    });
-    return () => {
-      disposed = true;
-      activeQuitRequestId.current = null;
-      unlistenRequest?.();
-      unlistenCancellation?.();
-    };
-  }, []);
   const openNote = useCallback(
     (selected: NoteSummary) => openNotePath(selected.path),
     [openNotePath],
@@ -2243,6 +1916,19 @@ export function App() {
             openNote(selected);
             setImportDialogOpen(true);
           }}
+          onHistory={(selected) => {
+            openNote(selected);
+            setHistoryOpen(true);
+          }}
+        />
+      )}
+      {historyOpen && note && library && (
+        <VersionHistoryDialog
+          notePath={note.path}
+          noteTitle={note.title}
+          libraryPath={library}
+          onClose={() => setHistoryOpen(false)}
+          onRestore={(body, saved) => void restoreVersion(body, saved)}
         />
       )}
       {failedSaveRecovery && (

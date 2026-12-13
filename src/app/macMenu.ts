@@ -12,7 +12,8 @@ export type MenuCommand =
   | "editMode"
   | "splitMode"
   | "previewMode"
-  | "changeLibrary";
+  | "changeLibrary"
+  | "history";
 
 const keyNames: Record<string, string> = {
   space: "Space",
@@ -93,6 +94,7 @@ export async function installMacMenu(
       await item("Open Quickly…", "switcher", shortcuts.switcher),
       await separator(),
       await item("Save", "save", shortcuts.save),
+      await item("Version History…", "history"),
       await PredefinedMenuItem.new({ item: "CloseWindow" }),
       await separator(),
       await item("Change Library…", "changeLibrary"),

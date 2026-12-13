@@ -46,6 +46,7 @@ export function MarkdownPreview({
   notePath,
   notes,
   onOpen,
+  onCreateNote,
   onOpenExternalError = () => undefined,
   onEditTable,
   onToggleTask,
@@ -55,6 +56,8 @@ export function MarkdownPreview({
   notePath: string;
   notes: NoteSummary[];
   onOpen: (note: NoteSummary) => void;
+  /** Creates a note for a `[[Title]]` link that names no existing note. */
+  onCreateNote?: (title: string) => void;
   onOpenExternalError?: (message: string) => void;
   onEditTable: (index: number) => void;
   onToggleTask: (index: number, checked: boolean) => void;
@@ -163,9 +166,12 @@ export function MarkdownPreview({
               return (
                 <a
                   href={href}
+                  className={target ? undefined : "missing-note-link"}
+                  title={target ? undefined : `Create “${title}”`}
                   onClick={(event) => {
                     event.preventDefault();
                     if (target) onOpen(target);
+                    else if (editable) onCreateNote?.(title);
                   }}
                 >
                   {children}

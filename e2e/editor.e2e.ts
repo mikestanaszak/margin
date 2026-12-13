@@ -88,3 +88,23 @@ declare global {
     };
   }
 }
+
+test("clicking a missing [[link]] in Preview creates that note", async ({ page }) => {
+  await page.keyboard.type("\nSee [[Fresh idea]].");
+  await page.getByRole("button", { name: /^Preview view/ }).click();
+  await page.locator(".preview a.missing-note-link").click();
+  await expect.poll(() => diskBody(page, "Fresh idea")).toBe("# Fresh idea\n\n");
+});
+
+test("restoring an earlier version replaces the note", async ({ page }) => {
+  await page
+    .getByText("Welcome", { exact: true })
+    .first()
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Version History…" }).click();
+  await expect(page.getByText("An earlier draft.")).toBeVisible();
+  await page.getByRole("button", { name: "Restore this version" }).click();
+  await expect.poll(() => diskBody(page, "Welcome")).toBe(
+    "# Welcome\n\nAn earlier draft.\n",
+  );
+});

@@ -2,6 +2,7 @@ use crate::assets::{
     asset_directory_for_note, cleanup_unreferenced_note_assets, copy_note_assets,
     move_note_and_assets, move_note_assets, rewrite_note_asset_references,
 };
+use crate::history::{self, history_root};
 use crate::model::{
     FolderRenamePath, FolderRenameResult, IndexWarningKind, NoteDocument, SaveNoteResult,
 };
@@ -102,6 +103,11 @@ fn split_front_matter_result(raw: &str) -> Result<(FrontMatter, String), serde_y
         }
     }
     Ok((FrontMatter::default(), normalized))
+}
+
+/// The Markdown body of a note file, without its front matter.
+pub(crate) fn note_body(raw: &str) -> String {
+    split_front_matter(raw).1
 }
 
 fn split_front_matter(raw: &str) -> (FrontMatter, String) {
@@ -770,12 +776,48 @@ fn rewrite_markdown_links(body: &str, source: &Path, old_path: &Path, new_path: 
     output
 }
 
+/// A title change that `[[wiki links]]` should follow. Wiki links resolve by
+/// title, case-insensitively, so they are only rewritten when the old title
+/// named exactly one note.
+pub(crate) struct TitleRename<'a> {
+    pub(crate) old: &'a str,
+    pub(crate) new: &'a str,
+}
+
+fn titles_match(left: &str, right: &str) -> bool {
+    left.to_lowercase() == right.to_lowercase()
+}
+
+/// Rewrites `[[Old]]` and `[[Old|label]]` to the new title, keeping labels,
+/// spacing, and links inside code untouched.
+fn rewrite_wiki_links(body: &str, rename: &TitleRename) -> String {
+    let mut output = String::with_capacity(body.len());
+    let mut cursor = 0;
+    for link in scan_markdown_links(body) {
+        let LinkTarget::Wiki(target) = link.target else {
+            continue;
+        };
+        if !titles_match(&target, rename.old) {
+            continue;
+        }
+        let inner = &body[link.target_start..link.target_end];
+        let name = inner.split('|').next().unwrap_or("");
+        let start = link.target_start + (name.len() - name.trim_start().len());
+        output.push_str(&body[cursor..start]);
+        output.push_str(rename.new);
+        cursor = start + name.trim().len();
+    }
+    output.push_str(&body[cursor..]);
+    output
+}
+
 fn plan_link_rewrites(
     library: &Path,
     old_path: &Path,
     new_path: &Path,
+    title_rename: Option<&TitleRename>,
 ) -> Result<Vec<LinkRewrite>, String> {
-    let mut rewrites = Vec::new();
+    let mut notes = Vec::new();
     for entry in WalkDir::new(library)
         .min_depth(1)
         .into_iter()
@@ -786,14 +828,35 @@ fn plan_link_rewrites(
             continue;
         }
         let content = fs::read_to_string(entry.path()).map_err(|error| error.to_string())?;
+        notes.push((entry.path().to_path_buf(), content));
+    }
+
+    let title_rename = title_rename.filter(|rename| {
+        !titles_match(rename.old, rename.new)
+            && notes
+                .iter()
+                .filter(|(path, content)| {
+                    let fallback = path.file_stem().and_then(|v| v.to_str()).unwrap_or("");
+                    let body = &content[markdown_body_offset(content)..];
+                    titles_match(&title_from_body(body, fallback), rename.old)
+                })
+                .count()
+                == 1
+    });
+
+    let mut rewrites = Vec::new();
+    for (path, content) in notes {
         let body_offset = markdown_body_offset(&content);
-        let rewritten_body =
-            rewrite_markdown_links(&content[body_offset..], entry.path(), old_path, new_path);
+        let mut rewritten_body =
+            rewrite_markdown_links(&content[body_offset..], &path, old_path, new_path);
+        if let Some(rename) = title_rename {
+            rewritten_body = rewrite_wiki_links(&rewritten_body, rename);
+        }
         if rewritten_body != content[body_offset..] {
             rewrites.push(LinkRewrite {
-                path: entry.path().to_path_buf(),
                 original: content.as_bytes().to_vec(),
                 content: format!("{}{}", &content[..body_offset], rewritten_body),
+                path,
             });
         }
     }
@@ -1199,11 +1262,13 @@ fn save_note_checked(
     library: Option<&Path>,
 ) -> Result<NoteDocument, SaveNoteFailure> {
     let path = PathBuf::from(&note.path);
+    let mut previous_title = None;
     if path.exists() {
         let disk = read_note_file(&path).map_err(SaveNoteFailure::Error)?;
         if note.revision.is_empty() || note.revision != disk.revision {
             return Err(SaveNoteFailure::Conflict(Box::new(disk)));
         }
+        previous_title = Some(disk.title);
     } else if !note.revision.is_empty() {
         return Err(SaveNoteFailure::Error(
             "The note no longer exists on disk".into(),
@@ -1244,7 +1309,12 @@ fn save_note_checked(
     } else {
         let mut rewrites = match library {
             Some(library) if path.starts_with(library) && destination.starts_with(library) => {
-                plan_link_rewrites(library, &path, &destination).map_err(SaveNoteFailure::Error)?
+                let title_rename = previous_title.as_deref().map(|old| TitleRename {
+                    old,
+                    new: title.as_str(),
+                });
+                plan_link_rewrites(library, &path, &destination, title_rename.as_ref())
+                    .map_err(SaveNoteFailure::Error)?
             }
             _ => Vec::new(),
         };
@@ -1317,7 +1387,19 @@ pub(crate) fn save_note_document(note: NoteDocument) -> Result<NoteDocument, Str
 }
 
 #[tauri::command]
-pub(crate) fn save_note(note: NoteDocument, library_path: String) -> SaveNoteResult {
+pub(crate) fn save_note(
+    app: tauri::AppHandle,
+    note: NoteDocument,
+    library_path: String,
+) -> SaveNoteResult {
+    save_note_with_history(note, library_path, history_root(&app).ok().as_deref())
+}
+
+pub(crate) fn save_note_with_history(
+    note: NoteDocument,
+    library_path: String,
+    history: Option<&Path>,
+) -> SaveNoteResult {
     let result = (|| -> Result<NoteDocument, SaveNoteFailure> {
         let library = canonical_library_root(library_path).map_err(SaveNoteFailure::Error)?;
         let path = existing_library_path(&library, &note.path).map_err(SaveNoteFailure::Error)?;
@@ -1328,8 +1410,15 @@ pub(crate) fn save_note(note: NoteDocument, library_path: String) -> SaveNoteRes
         }
         let mut note = note;
         note.path = path.to_string_lossy().to_string();
-        managed_note(&library, save_note_checked(note, Some(&library))?)
-            .map_err(SaveNoteFailure::Error)
+        // History is a safety net: failing to keep a copy never blocks a save.
+        if let (Some(root), Ok(previous)) = (history, fs::read_to_string(&path)) {
+            let _ = history::snapshot(root, &path, &previous, false);
+        }
+        let saved = save_note_checked(note, Some(&library))?;
+        if let Some(root) = history {
+            history::move_history(root, &path, Path::new(&saved.path));
+        }
+        managed_note(&library, saved).map_err(SaveNoteFailure::Error)
     })();
     match result {
         Ok(note) => SaveNoteResult::Saved { note },
@@ -1528,8 +1617,8 @@ mod tests {
         move_folder_to_trash, move_note_to_folder, move_note_to_trash, normalize_tags,
         plan_link_rewrites, read_library_note_file, read_note_file, rename_file_safely,
         rename_file_safely_with_forced_link_failure, rename_file_safely_with_hook, rename_folder,
-        rename_note, resolve_relative_markdown_target, restore_note_from_trash, save_note,
-        save_note_document, scan_markdown_links, split_front_matter, stage_file_updates,
+        rename_note, resolve_relative_markdown_target, restore_note_from_trash, save_note_document,
+        save_note_with_history, scan_markdown_links, split_front_matter, stage_file_updates,
         title_from_body, LinkRewrite, LinkTarget, StagedUpdatePhase,
     };
     #[cfg(unix)]
@@ -1803,7 +1892,7 @@ mod tests {
                 .and_then(|file| file.set_times(fs::FileTimes::new().set_modified(saved_modified)))
                 .map_err(|error| error.to_string())?;
 
-            match save_note(stale, library_path) {
+            match save_note_with_history(stale, library_path, None) {
                 SaveNoteResult::Conflict { disk } => {
                     assert_eq!(disk.title, "On disk");
                     assert!(disk.body.contains("External change"));
@@ -1847,7 +1936,7 @@ mod tests {
 
             let mut edited = saved.clone();
             edited.body = "# Synced\n\nStill typing\n".into();
-            match save_note(edited, library_path) {
+            match save_note_with_history(edited, library_path, None) {
                 SaveNoteResult::Saved { note } => assert!(note.body.contains("Still typing")),
                 SaveNoteResult::Conflict { .. } => {
                     return Err("an unchanged sync rewrite raised a conflict".into());
@@ -1977,7 +2066,7 @@ mod tests {
                 fs::canonicalize(&old_path).map_err(|error| error.to_string())?;
             let mut note = read_note_file(&canonical_old_path)?;
             note.body = "# New title\n\n[self](Old title.md)\n".into();
-            let saved = match save_note(note, library_path.clone()) {
+            let saved = match save_note_with_history(note, library_path.clone(), None) {
                 SaveNoteResult::Saved { note } => note,
                 SaveNoteResult::Conflict { .. } => return Err("unexpected save conflict".into()),
                 SaveNoteResult::Error { message } => return Err(message),
@@ -2005,6 +2094,71 @@ mod tests {
     }
 
     #[test]
+    fn title_renames_repair_unambiguous_wiki_links() {
+        let library = temporary_library();
+        fs::create_dir_all(&library).unwrap();
+        let library_path = library.to_string_lossy().to_string();
+        let old_path = library.join("Old title.md");
+        let links_path = library.join("Links.md");
+        let result = (|| -> Result<(), String> {
+            fs::write(&old_path, "# Old title\n").map_err(|error| error.to_string())?;
+            fs::write(
+                &links_path,
+                "# Links\n\n[[Old title]] [[ old TITLE | label]] [[Old title extra]]\n`[[Old title]]`\n",
+            )
+            .map_err(|error| error.to_string())?;
+
+            let mut note =
+                read_note_file(&fs::canonicalize(&old_path).map_err(|e| e.to_string())?)?;
+            note.body = "# New title\n".into();
+            match save_note_with_history(note, library_path, None) {
+                SaveNoteResult::Saved { .. } => {}
+                SaveNoteResult::Conflict { .. } => return Err("unexpected conflict".into()),
+                SaveNoteResult::Error { message } => return Err(message),
+            }
+
+            let links = fs::read_to_string(&links_path).map_err(|error| error.to_string())?;
+            assert_eq!(
+                links,
+                "# Links\n\n[[New title]] [[ New title | label]] [[Old title extra]]\n`[[Old title]]`\n"
+            );
+            Ok(())
+        })();
+        fs::remove_dir_all(&library).ok();
+        result.unwrap();
+    }
+
+    #[test]
+    fn title_renames_leave_ambiguous_wiki_links_alone() {
+        let library = temporary_library();
+        fs::create_dir_all(library.join("Other")).unwrap();
+        let library_path = library.to_string_lossy().to_string();
+        let old_path = library.join("Shared.md");
+        let links_path = library.join("Links.md");
+        let result = (|| -> Result<(), String> {
+            fs::write(&old_path, "# Shared\n").map_err(|error| error.to_string())?;
+            fs::write(library.join("Other").join("Shared.md"), "# Shared\n")
+                .map_err(|error| error.to_string())?;
+            fs::write(&links_path, "# Links\n\n[[Shared]]\n").map_err(|error| error.to_string())?;
+
+            let mut note =
+                read_note_file(&fs::canonicalize(&old_path).map_err(|e| e.to_string())?)?;
+            note.body = "# Renamed\n".into();
+            match save_note_with_history(note, library_path, None) {
+                SaveNoteResult::Saved { .. } => {}
+                SaveNoteResult::Conflict { .. } => return Err("unexpected conflict".into()),
+                SaveNoteResult::Error { message } => return Err(message),
+            }
+
+            let links = fs::read_to_string(&links_path).map_err(|error| error.to_string())?;
+            assert_eq!(links, "# Links\n\n[[Shared]]\n");
+            Ok(())
+        })();
+        fs::remove_dir_all(&library).ok();
+        result.unwrap();
+    }
+
+    #[test]
     fn filename_renames_repair_relative_markdown_extension_links() {
         let library = temporary_library();
         fs::create_dir_all(library.join("Projects")).unwrap();
@@ -2025,7 +2179,7 @@ mod tests {
                 fs::canonicalize(&old_path).map_err(|error| error.to_string())?;
             let mut note = read_note_file(&canonical_old_path)?;
             note.body = "# New title\n\n[self](Old title.markdown)\n".into();
-            let saved = match save_note(note, library_path.clone()) {
+            let saved = match save_note_with_history(note, library_path.clone(), None) {
                 SaveNoteResult::Saved { note } => note,
                 SaveNoteResult::Conflict { .. } => return Err("unexpected save conflict".into()),
                 SaveNoteResult::Error { message } => return Err(message),
@@ -2299,7 +2453,7 @@ mod tests {
         fs::write(&links, "# Links\n\n[Old](Old.md)\n").unwrap();
 
         let result = (|| -> Result<(), String> {
-            let rewrites = plan_link_rewrites(&library, &old_path, &new_path)?;
+            let rewrites = plan_link_rewrites(&library, &old_path, &new_path, None)?;
             fs::write(&links, "# Links\n\nexternal\n").map_err(|error| error.to_string())?;
 
             let error =
@@ -2464,7 +2618,7 @@ mod tests {
         let mut outside_document = read_note_file(&outside_note).unwrap();
         outside_document.body = "# Attempted external write\n".into();
         assert!(matches!(
-            save_note(outside_document, library_path.clone()),
+            save_note_with_history(outside_document, library_path.clone(), None),
             SaveNoteResult::Error { .. }
         ));
         assert!(rename_note(

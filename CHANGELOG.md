@@ -2,6 +2,17 @@
 
 All notable user-facing changes to Margin are documented here.
 
+## 0.9.0 — 2026-12-13
+
+### Added
+
+- Version history: Margin keeps earlier copies of each note (one every ten minutes while you edit, up to 50) in its own app-data folder, outside your library. Choose Version History… from a note's menu, or from the File menu on macOS, to look through them and restore one. The version you replace is kept too, so a restore can be undone.
+- Clicking a `[[link]]` to a note that doesn't exist yet creates that note beside the current one. Such links show dimmed with a dashed underline in Preview, and Cmd/Ctrl+click does the same in the editor.
+
+### Fixed
+
+- Renaming a note by changing its title now updates `[[wiki links]]` to it in other notes, keeping any `|label`. Links are left alone when the old title named more than one note.
+
 ## 0.8.0 — 2026-12-13
 
 ### Changed

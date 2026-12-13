@@ -10,6 +10,9 @@ import type {
   SearchResult,
 } from "../app/types";
 
+/** An earlier saved copy of a note; `saved` is in milliseconds. */
+export type NoteVersion = { id: string; saved: number };
+
 export const native = {
   /** Keeps native window material, such as the macOS sidebar, in the app's appearance. */
   setWindowTheme: (theme: "light" | "dark" | null) =>
@@ -50,6 +53,12 @@ export const native = {
     invoke<NoteDocument>("create_note", { libraryPath, folder }),
   saveNote: (note: NoteDocument, libraryPath: string) =>
     invoke<SaveNoteResult>("save_note", { note, libraryPath }),
+  listNoteVersions: (path: string, libraryPath: string) =>
+    invoke<NoteVersion[]>("list_note_versions", { path, libraryPath }),
+  readNoteVersion: (path: string, version: string, libraryPath: string) =>
+    invoke<string>("read_note_version", { path, version, libraryPath }),
+  snapshotNote: (path: string, libraryPath: string) =>
+    invoke<void>("snapshot_note", { path, libraryPath }),
   createFolder: (libraryPath: string, folder: string) =>
     invoke<string>("create_folder", { libraryPath, folder }),
   renameFolder: (folder: string, name: string, libraryPath: string) =>
