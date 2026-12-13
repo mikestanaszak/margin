@@ -304,8 +304,10 @@ const editorTheme = EditorView.theme({
   },
   ".cm-content": {
     minHeight: "100%",
-    maxWidth: "820px",
-    padding: "28px clamp(20px, 4vw, 48px) 64px",
+    // The same centered 680px text column as Preview.
+    maxWidth: "760px",
+    margin: "0 auto",
+    padding: "32px 40px 64px",
     caretColor: "var(--accent)",
   },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {

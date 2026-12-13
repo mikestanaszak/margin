@@ -29,6 +29,7 @@ export function ViewModeControl({
             className="nr-view-mode__button"
             aria-label={`${item.label} view${shortcut ? ` (${shortcut})` : ""}`}
             aria-pressed={mode === item.value}
+            title={shortcut ? `${item.label} (${shortcut})` : undefined}
             onClick={() => onChange(item.value)}
           >
             <span>{item.label}</span>

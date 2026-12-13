@@ -94,6 +94,8 @@ describe("desktop security configuration", () => {
           "updater:allow-check",
           "updater:allow-download-and-install",
           "process:allow-restart",
+          "core:window:allow-start-dragging",
+          "core:window:allow-set-theme",
         ],
       },
     });

@@ -30,7 +30,7 @@
 - Enter accepts the highlighted code-language suggestion; Tab dismisses suggestions and indents. Cmd/Ctrl+A selects the complete active note without selecting the surrounding interface.
 - Autosave preserves editor selection and scroll position, including when a title edit renames the file.
 - The editor offers find and replace (Cmd/Ctrl+F), `[[` note-title suggestions, Cmd/Ctrl+Enter to toggle tasks, Cmd/Ctrl+click to follow links, automatic closing of code fences, and an optional sans-serif font.
-- Preview uses the same comfortable, left-aligned reading margin as the editor.
+- Preview sets notes in a serif reading face (New York on macOS) on a centered 680px column, and the editor uses the same centered column.
 - Resizable heading outline with hierarchy, active-section tracking, synchronized scrolling, and a configurable shortcut. Choosing a heading scrolls Preview to it, or moves the editor to it in Edit view. Headings, tasks, tables, and the title ignore lines inside fenced code.
 - Edit mode provides operating-system spell check and its native correction menu; Preview and read-only notes remain non-editable.
 
@@ -51,6 +51,8 @@
 ### Desktop and updates
 
 - Native Tauri app for Windows, Apple Silicon macOS, and x64 Linux (`.deb` and AppImage releases).
+- On macOS the window follows platform conventions: the traffic lights sit in a translucent, floating sidebar, the note header is the toolbar (title, save state, formatting, and the view switch), the interface uses the system fonts (SF Pro, New York, SF Mono), and choosing Light or Dark also switches the native window material. Other platforms get the same layout with an opaque sidebar.
+- The library search field sits at the top of the note list; Settings opens from the sidebar footer.
 - Margin registers as an editor for `.md` and `.markdown` files. Files already
   inside the selected library open directly; files outside it can be opened as
   their original or imported as a copy into a chosen folder.

@@ -57,42 +57,35 @@
   opacity: 1;
 }
 
+/* A toolbar capsule, like a macOS segmented control. */
 .nr-view-mode {
   display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-soft);
-}
-
-.nr-view-mode__button {
-  min-block-size: 28px;
-  border: 0;
-  border-radius: 6px;
-  color: var(--muted);
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
+  align-items: center;
+  height: 32px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--control);
+  box-shadow: var(--control-shadow);
 }
 
 .nr-view-mode__button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 11px;
-  font-size: 12.5px;
-  font-weight: 550;
-}
-
-.nr-view-mode__button:hover:not(:disabled) {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
   color: var(--text);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
 }
 
 .nr-view-mode__button[aria-pressed="true"] {
-  color: var(--text);
-  background: var(--surface);
-  box-shadow: 0 1px 3px #00000014;
+  background: var(--selection);
+  font-weight: 600;
 }
 
 .nr-view-mode__button:focus-visible {
@@ -105,14 +98,9 @@
   opacity: 0.5;
 }
 
+/* The shortcut stays in the button's name and tooltip, not on screen. */
 .nr-view-mode kbd {
-  padding: 0 4px;
-  color: var(--muted) !important;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: inherit;
-  background: var(--surface);
-  font: 10px/1.4 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
