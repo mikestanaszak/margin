@@ -25,5 +25,9 @@ export default defineConfig({
     css: { include: [/preview\.css\?raw$/] },
     exclude: [...configDefaults.exclude, "**/.worktrees/**"],
     setupFiles: ["./src/test/setup.ts"],
+    // Longer than the 5s Testing Library wait (src/test/setup.ts), so a slow
+    // wait fails with its own assertion instead of a test timeout that leaves
+    // the App mounted for the next test.
+    testTimeout: 15000,
   },
 });
