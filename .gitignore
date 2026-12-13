@@ -19,3 +19,6 @@ target-stale-*/
 Thumbs.db
 .superpowers/
 .worktrees/
+
+# Generated on Linux builds only; the committed schemas cover desktop and Windows.
+src-tauri/gen/schemas/linux-schema.json

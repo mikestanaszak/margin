@@ -1,9 +1,9 @@
 import {
-  forwardRef,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
   type CSSProperties,
+  type Ref,
 } from "react";
 import {
   autocompletion,
@@ -68,6 +68,7 @@ type MarkdownEditorProps = {
   linkTargets?: readonly string[];
   /** Called for Cmd/Ctrl+click on a link. */
   onFollowLink?: (link: EditorLink) => void;
+  ref?: Ref<MarkdownEditorHandle>;
 };
 
 export type EditorLink =
@@ -807,28 +808,23 @@ function saveViewState(notePath: string, view: EditorView): void {
   savedViewStates.set(notePath, captureViewState(view));
 }
 
-export const MarkdownEditor = forwardRef<
-  MarkdownEditorHandle,
-  MarkdownEditorProps
->(function MarkdownEditor(
-  {
-    notePath,
-    value,
-    onChange,
-    onBlur,
-    onImageFile,
-    className,
-    style,
-    placeholder = "# Start writing",
-    ariaLabel = "Markdown note",
-    autoFocus = false,
-    spellCheck = true,
-    readOnly = false,
-    linkTargets = [],
-    onFollowLink,
-  },
+export function MarkdownEditor({
+  notePath,
+  value,
+  onChange,
+  onBlur,
+  onImageFile,
+  className,
+  style,
+  placeholder = "# Start writing",
+  ariaLabel = "Markdown note",
+  autoFocus = false,
+  spellCheck = true,
+  readOnly = false,
+  linkTargets = [],
+  onFollowLink,
   ref,
-) {
+}: MarkdownEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const notePathRef = useRef(notePath);
@@ -1039,6 +1035,4 @@ export const MarkdownEditor = forwardRef<
       data-note-path={notePath}
     />
   );
-});
-
-MarkdownEditor.displayName = "MarkdownEditor";
+}
