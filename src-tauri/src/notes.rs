@@ -2,6 +2,7 @@ use crate::assets::{
     asset_directory_for_note, cleanup_unreferenced_note_assets, copy_note_assets,
     move_note_and_assets, move_note_assets, rewrite_note_asset_references,
 };
+use crate::history::{self, history_root};
 use crate::model::{
     FolderRenamePath, FolderRenameResult, IndexWarningKind, NoteDocument, SaveNoteResult,
 };
@@ -102,6 +103,11 @@ fn split_front_matter_result(raw: &str) -> Result<(FrontMatter, String), serde_y
         }
     }
     Ok((FrontMatter::default(), normalized))
+}
+
+/// The Markdown body of a note file, without its front matter.
+pub(crate) fn note_body(raw: &str) -> String {
+    split_front_matter(raw).1
 }
 
 fn split_front_matter(raw: &str) -> (FrontMatter, String) {
@@ -1381,7 +1387,19 @@ pub(crate) fn save_note_document(note: NoteDocument) -> Result<NoteDocument, Str
 }
 
 #[tauri::command]
-pub(crate) fn save_note(note: NoteDocument, library_path: String) -> SaveNoteResult {
+pub(crate) fn save_note(
+    app: tauri::AppHandle,
+    note: NoteDocument,
+    library_path: String,
+) -> SaveNoteResult {
+    save_note_with_history(note, library_path, history_root(&app).ok().as_deref())
+}
+
+pub(crate) fn save_note_with_history(
+    note: NoteDocument,
+    library_path: String,
+    history: Option<&Path>,
+) -> SaveNoteResult {
     let result = (|| -> Result<NoteDocument, SaveNoteFailure> {
         let library = canonical_library_root(library_path).map_err(SaveNoteFailure::Error)?;
         let path = existing_library_path(&library, &note.path).map_err(SaveNoteFailure::Error)?;
@@ -1392,8 +1410,15 @@ pub(crate) fn save_note(note: NoteDocument, library_path: String) -> SaveNoteRes
         }
         let mut note = note;
         note.path = path.to_string_lossy().to_string();
-        managed_note(&library, save_note_checked(note, Some(&library))?)
-            .map_err(SaveNoteFailure::Error)
+        // History is a safety net: failing to keep a copy never blocks a save.
+        if let (Some(root), Ok(previous)) = (history, fs::read_to_string(&path)) {
+            let _ = history::snapshot(root, &path, &previous, false);
+        }
+        let saved = save_note_checked(note, Some(&library))?;
+        if let Some(root) = history {
+            history::move_history(root, &path, Path::new(&saved.path));
+        }
+        managed_note(&library, saved).map_err(SaveNoteFailure::Error)
     })();
     match result {
         Ok(note) => SaveNoteResult::Saved { note },
@@ -1592,8 +1617,8 @@ mod tests {
         move_folder_to_trash, move_note_to_folder, move_note_to_trash, normalize_tags,
         plan_link_rewrites, read_library_note_file, read_note_file, rename_file_safely,
         rename_file_safely_with_forced_link_failure, rename_file_safely_with_hook, rename_folder,
-        rename_note, resolve_relative_markdown_target, restore_note_from_trash, save_note,
-        save_note_document, scan_markdown_links, split_front_matter, stage_file_updates,
+        rename_note, resolve_relative_markdown_target, restore_note_from_trash, save_note_document,
+        save_note_with_history, scan_markdown_links, split_front_matter, stage_file_updates,
         title_from_body, LinkRewrite, LinkTarget, StagedUpdatePhase,
     };
     #[cfg(unix)]
@@ -1867,7 +1892,7 @@ mod tests {
                 .and_then(|file| file.set_times(fs::FileTimes::new().set_modified(saved_modified)))
                 .map_err(|error| error.to_string())?;
 
-            match save_note(stale, library_path) {
+            match save_note_with_history(stale, library_path, None) {
                 SaveNoteResult::Conflict { disk } => {
                     assert_eq!(disk.title, "On disk");
                     assert!(disk.body.contains("External change"));
@@ -1911,7 +1936,7 @@ mod tests {
 
             let mut edited = saved.clone();
             edited.body = "# Synced\n\nStill typing\n".into();
-            match save_note(edited, library_path) {
+            match save_note_with_history(edited, library_path, None) {
                 SaveNoteResult::Saved { note } => assert!(note.body.contains("Still typing")),
                 SaveNoteResult::Conflict { .. } => {
                     return Err("an unchanged sync rewrite raised a conflict".into());
@@ -2041,7 +2066,7 @@ mod tests {
                 fs::canonicalize(&old_path).map_err(|error| error.to_string())?;
             let mut note = read_note_file(&canonical_old_path)?;
             note.body = "# New title\n\n[self](Old title.md)\n".into();
-            let saved = match save_note(note, library_path.clone()) {
+            let saved = match save_note_with_history(note, library_path.clone(), None) {
                 SaveNoteResult::Saved { note } => note,
                 SaveNoteResult::Conflict { .. } => return Err("unexpected save conflict".into()),
                 SaveNoteResult::Error { message } => return Err(message),
@@ -2086,7 +2111,7 @@ mod tests {
             let mut note =
                 read_note_file(&fs::canonicalize(&old_path).map_err(|e| e.to_string())?)?;
             note.body = "# New title\n".into();
-            match save_note(note, library_path) {
+            match save_note_with_history(note, library_path, None) {
                 SaveNoteResult::Saved { .. } => {}
                 SaveNoteResult::Conflict { .. } => return Err("unexpected conflict".into()),
                 SaveNoteResult::Error { message } => return Err(message),
@@ -2114,13 +2139,12 @@ mod tests {
             fs::write(&old_path, "# Shared\n").map_err(|error| error.to_string())?;
             fs::write(library.join("Other").join("Shared.md"), "# Shared\n")
                 .map_err(|error| error.to_string())?;
-            fs::write(&links_path, "# Links\n\n[[Shared]]\n")
-                .map_err(|error| error.to_string())?;
+            fs::write(&links_path, "# Links\n\n[[Shared]]\n").map_err(|error| error.to_string())?;
 
             let mut note =
                 read_note_file(&fs::canonicalize(&old_path).map_err(|e| e.to_string())?)?;
             note.body = "# Renamed\n".into();
-            match save_note(note, library_path) {
+            match save_note_with_history(note, library_path, None) {
                 SaveNoteResult::Saved { .. } => {}
                 SaveNoteResult::Conflict { .. } => return Err("unexpected conflict".into()),
                 SaveNoteResult::Error { message } => return Err(message),
@@ -2155,7 +2179,7 @@ mod tests {
                 fs::canonicalize(&old_path).map_err(|error| error.to_string())?;
             let mut note = read_note_file(&canonical_old_path)?;
             note.body = "# New title\n\n[self](Old title.markdown)\n".into();
-            let saved = match save_note(note, library_path.clone()) {
+            let saved = match save_note_with_history(note, library_path.clone(), None) {
                 SaveNoteResult::Saved { note } => note,
                 SaveNoteResult::Conflict { .. } => return Err("unexpected save conflict".into()),
                 SaveNoteResult::Error { message } => return Err(message),
@@ -2594,7 +2618,7 @@ mod tests {
         let mut outside_document = read_note_file(&outside_note).unwrap();
         outside_document.body = "# Attempted external write\n".into();
         assert!(matches!(
-            save_note(outside_document, library_path.clone()),
+            save_note_with_history(outside_document, library_path.clone(), None),
             SaveNoteResult::Error { .. }
         ));
         assert!(rename_note(

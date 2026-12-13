@@ -58,6 +58,7 @@ import {
   noteSessionReducer,
 } from "../features/note-session/note-session";
 import { MemoizedMarkdownPreview } from "../features/preview/MarkdownPreview";
+import { VersionHistoryDialog } from "../features/history/VersionHistoryDialog";
 import {
   extractOutlineItems,
   Outline,
@@ -251,6 +252,7 @@ export function App() {
     isTrashed: boolean;
     isDaily: boolean;
   } | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [collapsedFolders, setCollapsedFolders] = useState<string[]>([]);
   const [openedMarkdownPath, setOpenedMarkdownPath] = useState<string | null>(
     null,
@@ -826,7 +828,7 @@ export function App() {
   }, [mode, note?.path, noteSession.editorSession]);
   /** Runs a keyboard or menu command; returns false when it does not apply. */
   const runCommand = (command: MenuCommand) => {
-    if (!note && ["save", "view", "outline", "editMode", "splitMode", "previewMode"].includes(command))
+    if (!note && ["save", "history", "view", "outline", "editMode", "splitMode", "previewMode"].includes(command))
       return false;
     if (command === "quickCapture") showQuickCapture();
     else if (command === "newNote") void createNote();
@@ -841,6 +843,7 @@ export function App() {
     else if (command === "outline") setOutlineOpen((value) => !value);
     else if (command === "settings") setSettingsOpen(true);
     else if (command === "changeLibrary") void selectLibrary();
+    else if (command === "history") setHistoryOpen(isManagedNote);
     return true;
   };
   const runMenuCommand = useRef(runCommand);
@@ -976,6 +979,30 @@ export function App() {
     },
     [notes],
   );
+  /** Replaces the open note with an earlier version, keeping the current one in history first. */
+  const restoreVersion = async (body: string, saved: number) => {
+    const current = noteRef.current;
+    if (!current || !library) return;
+    setHistoryOpen(false);
+    try {
+      if (
+        hasUnsavedChanges(current, baseline.current) &&
+        !(await enqueueSaveRef.current(current))
+      )
+        return;
+      await native.snapshotNote(current.path, library);
+      applyEdit(current.path, (draft) => ({
+        ...draft,
+        body,
+        title: titleFromBody(body),
+      }));
+      setStatus(
+        `Restored the version from ${new Date(saved).toLocaleString()}`,
+      );
+    } catch (error) {
+      setStatus(`Could not restore that version: ${String(error)}`);
+    }
+  };
   const openToday = async () => {
     const title = todayTitle();
     const existing = notes.find(
@@ -2258,6 +2285,19 @@ export function App() {
             openNote(selected);
             setImportDialogOpen(true);
           }}
+          onHistory={(selected) => {
+            openNote(selected);
+            setHistoryOpen(true);
+          }}
+        />
+      )}
+      {historyOpen && note && library && (
+        <VersionHistoryDialog
+          notePath={note.path}
+          noteTitle={note.title}
+          libraryPath={library}
+          onClose={() => setHistoryOpen(false)}
+          onRestore={(body, saved) => void restoreVersion(body, saved)}
         />
       )}
       {failedSaveRecovery && (

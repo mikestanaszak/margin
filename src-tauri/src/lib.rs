@@ -2,6 +2,7 @@ use tauri::Manager;
 
 mod assets;
 mod capture;
+mod history;
 mod library;
 mod model;
 mod notes;
@@ -12,6 +13,7 @@ mod windows;
 
 use assets::{import_note_image_from_bytes, import_note_image_from_path};
 use capture::{append_quick_note, import_daily_note, import_daily_note_to_new_note};
+use history::{list_note_versions, read_note_version, snapshot_note};
 use library::{find_backlinks, load_library_snapshot, search_library, LibraryIndex};
 use notes::{
     create_folder, create_note, delete_note_permanently, duplicate_note, import_markdown_file,
@@ -53,6 +55,9 @@ pub fn run() {
             create_folder,
             rename_folder,
             save_note,
+            list_note_versions,
+            read_note_version,
+            snapshot_note,
             duplicate_note,
             import_markdown_file,
             import_note_image_from_path,

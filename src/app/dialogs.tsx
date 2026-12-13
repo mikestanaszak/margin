@@ -31,6 +31,7 @@ export function NoteContextMenu({
   onRestore,
   onDeletePermanently,
   onImport,
+  onHistory,
 }: {
   note: NoteSummary;
   x: number;
@@ -46,6 +47,7 @@ export function NoteContextMenu({
   onRestore: NoteAction;
   onDeletePermanently: NoteAction;
   onImport: NoteAction;
+  onHistory: NoteAction;
 }) {
   const menu = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: x, top: y });
@@ -129,6 +131,7 @@ export function NoteContextMenu({
               <CascadingFolderOptions folders={folders} />
             </select>
           </label>
+          {item("Version History…", onHistory)}
           {item(`Show in ${isMac ? "Finder" : "File Explorer"}`, onReveal)}
           {isDaily && item("Import captures", onImport)}
           {item("Move to Trash", onTrash, "danger")}

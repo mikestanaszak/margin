@@ -495,7 +495,7 @@ mod tests {
     use super::{cleanup_unreferenced_note_assets, markdown_asset_directory};
     use crate::{
         model::SaveNoteResult,
-        notes::{duplicate_note, read_note_file, save_note},
+        notes::{duplicate_note, read_note_file, save_note_with_history},
         test_support::temporary_library,
     };
     use std::fs;
@@ -536,7 +536,7 @@ mod tests {
 
             let note =
                 read_note_file(&fs::canonicalize(&note_path).map_err(|error| error.to_string())?)?;
-            let saved = match save_note(note, library_path.clone()) {
+            let saved = match save_note_with_history(note, library_path.clone(), None) {
                 SaveNoteResult::Saved { note } => note,
                 SaveNoteResult::Conflict { .. } => return Err("unexpected save conflict".into()),
                 SaveNoteResult::Error { message } => return Err(message),
@@ -546,7 +546,7 @@ mod tests {
 
             let mut without_image = saved;
             without_image.body = "# Images\n".into();
-            match save_note(without_image, library_path) {
+            match save_note_with_history(without_image, library_path, None) {
                 SaveNoteResult::Saved { .. } => {}
                 SaveNoteResult::Conflict { .. } => return Err("unexpected save conflict".into()),
                 SaveNoteResult::Error { message } => return Err(message),
@@ -676,7 +676,7 @@ mod tests {
             let mut note =
                 read_note_file(&fs::canonicalize(&old_path).map_err(|error| error.to_string())?)?;
             note.body = "# New title\n\n![Photo](Old title.assets/photo.png)\n".into();
-            let saved = match save_note(note, library_path) {
+            let saved = match save_note_with_history(note, library_path, None) {
                 SaveNoteResult::Saved { note } => note,
                 SaveNoteResult::Conflict { .. } => return Err("unexpected save conflict".into()),
                 SaveNoteResult::Error { message } => return Err(message),
