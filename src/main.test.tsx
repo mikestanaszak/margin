@@ -1034,6 +1034,7 @@ describe("navigation structures and safety dialogs", () => {
     try {
       render(<App />);
       fireEvent.click(screen.getByLabelText("Settings"));
+      fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
       fireEvent.click(screen.getByRole("radio", { name: "Linen" }));
 
       expect(document.documentElement.dataset.palette).toBe("linen");
@@ -1659,6 +1660,7 @@ describe("navigation structures and safety dialogs", () => {
       render(<App />);
       invoke.mockClear();
       fireEvent.click(screen.getByLabelText("Settings"));
+      fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
       fireEvent.change(screen.getByLabelText("Appearance"), {
         target: { value: "dark" },
       });
@@ -1700,6 +1702,7 @@ describe("navigation structures and safety dialogs", () => {
         onClose={() => undefined}
       />,
     );
+    fireEvent.click(screen.getByRole("tab", { name: "Appearance" }));
 
     expect(screen.getByRole("group", { name: "Palette" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Mint" })).toBeChecked();

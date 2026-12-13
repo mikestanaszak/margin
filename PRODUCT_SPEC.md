@@ -11,7 +11,7 @@
 - Folders can be created, nested, renamed by double-clicking their name, and moved to Trash. The inline plus button adds a subfolder.
 - Selecting a parent folder groups notes by nested folders instead of flattening them.
 - Favorites, All notes, Trash, folder counts, folder collapse state, and resizable navigation panes.
-- Search filters the current note view while Quick Open searches the whole library. Both use the same native ranking: exact and prefix title matches lead filename/path, tag, and body matches, and an empty Quick Open shows recently updated notes.
+- Search replaces the sidebar tree with matching notes while Quick Open searches the whole library. Both use the same native ranking: exact and prefix title matches lead filename/path, tag, and body matches, and an empty Quick Open shows recently updated notes.
 - Library scans keep healthy notes available and show a concise warning count when a directory entry, note, UTF-8 document, or front matter cannot be interpreted safely.
 
 ### Editing and preview
@@ -46,13 +46,13 @@
 - Images can be picked, dragged into the editor, or pasted. Margin copies each image into a sibling `<note>.assets` folder and inserts a relative Markdown image link. A successful note save removes unreferenced direct files from that note's companion folder and deletes the folder when it becomes empty. Encoded local references are decoded exactly once; ambiguous local destinations preserve the folder rather than risk deletion.
 - Image companion folders stay out of the sidebar and folder menus. The Image action lives beside table insertion in the top edit formatting toolbar. Renaming a note moves its companion folder and rewrites that note's image paths.
 - The Paper palette provides coordinated warm-tan light and dark appearances; code-fence language suggestions remain readable in every palette.
-- Settings for library location, hotkeys, Quick Capture destination, supported code-block languages, and manual update checks.
+- Settings, grouped into General, Appearance, Editor, Shortcuts, and Capture panes, for library location, templates, update checks, theme and palette, hotkeys, Quick Capture destination, and supported code-block languages.
 
 ### Desktop and updates
 
 - Native Tauri app for Windows, Apple Silicon macOS, and x64 Linux (`.deb` and AppImage releases).
 - On macOS the window follows platform conventions: the traffic lights sit in a translucent, floating sidebar, the note header is the toolbar (title, save state, formatting, and the view switch), the interface uses the system fonts (SF Pro, New York, SF Mono), and choosing Light or Dark also switches the native window material. Other platforms get the same layout with an opaque sidebar. The menu bar has Margin, File, Edit, View, and Window menus whose shortcuts follow the user's keyboard settings, and dialogs open as sheets below the toolbar.
-- The library search field sits at the top of the note list; Settings opens from the sidebar footer.
+- The window has two panes: the sidebar and the note. The sidebar holds the search field, All notes, Today, Favorites, and Trash, and a library tree with notes nested under their folders; Favorites, Trash, and search results show as a list in place of the tree. Settings opens from the sidebar footer.
 - Margin registers as an editor for `.md` and `.markdown` files. Files already
   inside the selected library open directly; files outside it can be opened as
   their original or imported as a copy into a chosen folder.

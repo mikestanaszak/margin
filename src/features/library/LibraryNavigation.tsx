@@ -4,12 +4,7 @@ import type { NoteSummary } from "../../app/types";
 import { isDailyFolder } from "../../note-utils";
 import { moveBetweenNotes } from "./NoteList";
 
-type LibraryFilter =
-  | "all"
-  | "today"
-  | "favorites"
-  | "trash"
-  | "folder";
+type LibraryFilter = "all" | "today" | "favorites" | "trash" | "folder";
 
 type LibraryNavigationProps = {
   filter: LibraryFilter;
@@ -52,7 +47,8 @@ type LibraryNavigationProps = {
 const navIcons = {
   all: "M3.5 2.5h7l2 2v9h-9z M5.5 6.5h5 M5.5 9h5 M5.5 11.5h3",
   today: "M2.5 3.5h11v10h-11z M2.5 6.5h11 M5.5 2v3 M10.5 2v3",
-  favorites: "m8 2 1.8 3.8 4.1.5-3 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1-3-2.9 4.1-.5z",
+  favorites:
+    "m8 2 1.8 3.8 4.1.5-3 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1-3-2.9 4.1-.5z",
   trash: "M3 4.5h10 M6 4.5V3h4v1.5 M4.5 4.5l.7 9h5.6l.7-9",
 };
 
@@ -115,67 +111,67 @@ export function LibraryNavigation({
       <nav onKeyDown={moveBetweenNotes}>
         {!searching && (
           <>
-        <button
-          className={filter === "all" ? "nav-item selected" : "nav-item"}
-          onClick={onShowAll}
-        >
-          <NavIcon path={navIcons.all} />
-          <span>All notes</span>
-          <small>{noteCount}</small>
-        </button>
-        <button
-          className={filter === "today" ? "nav-item selected" : "nav-item"}
-          onClick={onOpenToday}
-        >
-          <NavIcon path={navIcons.today} />
-          <span>Today</span>
-        </button>
-        <button
-          className={
-            filter === "favorites" ? "nav-item selected" : "nav-item"
-          }
-          onClick={onShowFavorites}
-        >
-          <NavIcon path={navIcons.favorites} />
-          <span>Favorites</span>
-          <small>{favoriteCount}</small>
-        </button>
-        <button
-          className={filter === "trash" ? "nav-item selected" : "nav-item"}
-          onClick={onShowTrash}
-        >
-          <NavIcon path={navIcons.trash} />
-          <span>Trash</span>
-          <small>{trashCount}</small>
-        </button>
+            <button
+              className={filter === "all" ? "nav-item selected" : "nav-item"}
+              onClick={onShowAll}
+            >
+              <NavIcon path={navIcons.all} />
+              <span>All notes</span>
+              <small>{noteCount}</small>
+            </button>
+            <button
+              className={filter === "today" ? "nav-item selected" : "nav-item"}
+              onClick={onOpenToday}
+            >
+              <NavIcon path={navIcons.today} />
+              <span>Today</span>
+            </button>
+            <button
+              className={
+                filter === "favorites" ? "nav-item selected" : "nav-item"
+              }
+              onClick={onShowFavorites}
+            >
+              <NavIcon path={navIcons.favorites} />
+              <span>Favorites</span>
+              <small>{favoriteCount}</small>
+            </button>
+            <button
+              className={filter === "trash" ? "nav-item selected" : "nav-item"}
+              onClick={onShowTrash}
+            >
+              <NavIcon path={navIcons.trash} />
+              <span>Trash</span>
+              <small>{trashCount}</small>
+            </button>
           </>
         )}
         {list || (
           <>
-        <div className="section-heading">
-          <p className="section-label">Library</p>
-          <button
-            type="button"
-            aria-label="Create folder"
-            title="New folder"
-            onClick={onCreateFolder}
-          >
-            ＋
-          </button>
-        </div>
-        <FolderTree
-          folders={folders}
-          counts={folderCounts}
-          selected={selectedFolder}
-          collapsed={collapsedFolders}
-          onSelect={onSelectFolder}
-          onToggle={onToggleFolder}
-          onAddSubfolder={onAddSubfolder}
-          onRename={onRenameFolder}
-          onDelete={onDeleteFolder}
-          notes={notes}
-          renderNote={renderNote}
-        />
+            <div className="section-heading">
+              <p className="section-label">Library</p>
+              <button
+                type="button"
+                aria-label="Create folder"
+                title="New folder"
+                onClick={onCreateFolder}
+              >
+                ＋
+              </button>
+            </div>
+            <FolderTree
+              folders={folders}
+              counts={folderCounts}
+              selected={selectedFolder}
+              collapsed={collapsedFolders}
+              onSelect={onSelectFolder}
+              onToggle={onToggleFolder}
+              onAddSubfolder={onAddSubfolder}
+              onRename={onRenameFolder}
+              onDelete={onDeleteFolder}
+              notes={notes}
+              renderNote={renderNote}
+            />
           </>
         )}
       </nav>
@@ -200,7 +196,9 @@ export function LibraryNavigation({
         </p>
         {indexWarningCount > 0 && (
           <p className="index-warning" role="status">
-            {indexWarningCount} {indexWarningCount === 1 ? "file could" : "files could"} not be indexed
+            {indexWarningCount}{" "}
+            {indexWarningCount === 1 ? "file could" : "files could"} not be
+            indexed
           </p>
         )}
       </div>
@@ -253,9 +251,11 @@ export function FolderTree({
     renderNote
       ? notes
           .filter((note) => note.folder === folder)
-          .sort((left, right) =>
-            left.title.localeCompare(right.title, undefined, { numeric: true }) *
-            (isDailyFolder(folder) ? -1 : 1),
+          .sort(
+            (left, right) =>
+              left.title.localeCompare(right.title, undefined, {
+                numeric: true,
+              }) * (isDailyFolder(folder) ? -1 : 1),
           )
       : [];
   const noteRows = (folder: string, depth: number) =>

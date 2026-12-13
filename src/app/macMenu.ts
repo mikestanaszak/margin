@@ -47,7 +47,8 @@ export function menuAccelerator(binding: string): string | undefined {
   const key = parts.pop();
   if (!key) return undefined;
   const name =
-    keyNames[key] ?? (/^([a-z0-9]|f\d{1,2})$/.test(key) ? key.toUpperCase() : undefined);
+    keyNames[key] ??
+    (/^([a-z0-9]|f\d{1,2})$/.test(key) ? key.toUpperCase() : undefined);
   if (!name || parts.some((part) => !modifierNames[part])) return undefined;
   return [...parts.map((part) => modifierNames[part]), name].join("+");
 }
