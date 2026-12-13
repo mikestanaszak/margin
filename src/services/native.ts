@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import type {
   FolderRenameResult,
   ImportedImageResponse,
@@ -10,6 +11,9 @@ import type {
 } from "../app/types";
 
 export const native = {
+  /** Keeps native window material, such as the macOS sidebar, in the app's appearance. */
+  setWindowTheme: (theme: "light" | "dark" | null) =>
+    getCurrentWindow().setTheme(theme),
   loadLibrarySnapshot: (libraryPath: string, force = false) =>
     invoke<LibrarySnapshot>("load_library_snapshot", { libraryPath, force }),
   searchLibrary: (

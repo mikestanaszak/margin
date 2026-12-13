@@ -33,7 +33,25 @@ type LibraryNavigationProps = {
   onRenameFolder: (folder: string) => void;
   onDeleteFolder: (folder: string) => void;
   onChangeLibrary: () => void;
+  onOpenSettings: () => void;
+  /** An update button, shown in the footer when a release is available. */
+  update?: React.ReactNode;
 };
+
+const navIcons = {
+  all: "M3.5 2.5h7l2 2v9h-9z M5.5 6.5h5 M5.5 9h5 M5.5 11.5h3",
+  today: "M2.5 3.5h11v10h-11z M2.5 6.5h11 M5.5 2v3 M10.5 2v3",
+  favorites: "m8 2 1.8 3.8 4.1.5-3 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1-3-2.9 4.1-.5z",
+  trash: "M3 4.5h10 M6 4.5V3h4v1.5 M4.5 4.5l.7 9h5.6l.7-9",
+};
+
+function NavIcon({ path }: { path: string }) {
+  return (
+    <svg className="nav-icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  );
+}
 
 export function LibraryNavigation({
   filter,
@@ -59,18 +77,30 @@ export function LibraryNavigation({
   onRenameFolder,
   onDeleteFolder,
   onChangeLibrary,
+  onOpenSettings,
+  update,
 }: LibraryNavigationProps) {
   return (
     <aside className="sidebar" aria-label="Library navigation">
-      <button className="new-note" onClick={onNewNote}>
-        <span>New note</span>
-        <kbd>{newNoteShortcut}</kbd>
-      </button>
+      {/* Empty title bar area: drags the window and, on macOS, holds the traffic lights. */}
+      <div className="sidebar-titlebar" data-tauri-drag-region>
+        <button
+          className="new-note"
+          aria-label="New note"
+          title={`New note (${newNoteShortcut})`}
+          onClick={onNewNote}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M12.5 8.5v4.5h-10v-10h4.5 M7 9l.4-1.9 5.2-5.2 1.5 1.5-5.2 5.2z" />
+          </svg>
+        </button>
+      </div>
       <nav>
         <button
           className={filter === "all" ? "nav-item selected" : "nav-item"}
           onClick={onShowAll}
         >
+          <NavIcon path={navIcons.all} />
           <span>All notes</span>
           <small>{noteCount}</small>
         </button>
@@ -78,6 +108,7 @@ export function LibraryNavigation({
           className={filter === "today" ? "nav-item selected" : "nav-item"}
           onClick={onOpenToday}
         >
+          <NavIcon path={navIcons.today} />
           <span>Today</span>
         </button>
         <button
@@ -86,6 +117,7 @@ export function LibraryNavigation({
           }
           onClick={onShowFavorites}
         >
+          <NavIcon path={navIcons.favorites} />
           <span>Favorites</span>
           <small>{favoriteCount}</small>
         </button>
@@ -93,6 +125,7 @@ export function LibraryNavigation({
           className={filter === "trash" ? "nav-item selected" : "nav-item"}
           onClick={onShowTrash}
         >
+          <NavIcon path={navIcons.trash} />
           <span>Trash</span>
           <small>{trashCount}</small>
         </button>
@@ -120,7 +153,21 @@ export function LibraryNavigation({
         />
       </nav>
       <div className="library-control">
-        <button onClick={onChangeLibrary}>Change library</button>
+        {update}
+        <div className="library-control-row">
+          <button onClick={onChangeLibrary}>Change library</button>
+          <button
+            className="settings-button"
+            aria-label="Settings"
+            title="Settings"
+            onClick={onOpenSettings}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="2.2" />
+              <path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" />
+            </svg>
+          </button>
+        </div>
         <p title={library ?? undefined}>
           {library ? library.split(/[\\/]/).pop() : "No library selected"}
         </p>

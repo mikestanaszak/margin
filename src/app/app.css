@@ -3,76 +3,63 @@
   position: relative;
   display: grid;
   grid-template-columns: var(--library-pane-width, 232px) var(--note-pane-width, 296px) minmax(360px, 1fr);
-  grid-template-rows: 58px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100vh;
   overflow: hidden;
-  background: var(--bg);
-}
-
-.app-topbar {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: var(--library-pane-width, 232px) var(--note-pane-width, 296px) minmax(0, 1fr);
-  align-items: center;
-  min-width: 0;
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
 }
+:root[data-platform="mac"] .app-shell { background: transparent; }
 
-.top-brand { display: flex; align-items: center; gap: 9px; height: 100%; padding: 0 20px; overflow: hidden; white-space: nowrap; color: var(--text); border-right: 1px solid var(--border); font-size: 15px; font-weight: 750; letter-spacing: -0.02em; }
-.brand-mark, .welcome-icon { color: var(--accent); font-size: 21px; }
-.top-search { display: flex; align-items: center; gap: 8px; height: 34px; margin: 0 14px; padding: 0 10px; color: var(--faint); background: var(--surface-soft); border: 1px solid var(--border); border-radius: 8px; cursor: text; transition: border-color 120ms ease, box-shadow 120ms ease; }
-.top-search:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
-.top-search-icon { flex: 0 0 15px; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.6; }
+/* Library search, at the top of the note list. */
+.top-search { display: flex; align-items: center; gap: 6px; height: 30px; margin: 0 12px 8px; padding: 0 10px; color: var(--muted); background: var(--surface-soft); border-radius: 999px; cursor: text; transition: box-shadow 120ms ease; }
+.top-search:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+.top-search-icon { flex: 0 0 14px; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.6; }
 .top-search input { width: 100%; min-width: 0; color: var(--text); background: transparent; border: 0; outline: 0; font-size: 13px; }
-.top-search input::placeholder { color: var(--faint); }
+.top-search input::placeholder { color: var(--muted); }
 .top-search input:focus-visible { outline: 0; }
-.top-search kbd { padding: 1px 5px; color: var(--faint); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; font: 10px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: nowrap; }
-.topbar-actions { display: flex; align-items: center; justify-content: flex-end; gap: 7px; padding: 0 20px; }
-.icon-button { display: grid; width: 32px; height: 32px; padding: 0; place-items: center; color: var(--muted); background: transparent; border: 0; border-radius: 7px; font-size: 16px; }
-.icon-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.5; }
-.icon-button:hover { color: var(--accent-strong); background: var(--accent-soft); }
+.top-search kbd { color: var(--muted); font: 11px/1 var(--ui-font); white-space: nowrap; }
 
-.workspace { grid-row: 2; display: flex; min-width: 0; min-height: 0; flex-direction: column; background: var(--surface); }
-.workspace-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 58px; padding: 9px 16px 9px 24px; border-bottom: 1px solid var(--border); }
-.title-stack { flex: 1; min-width: 0; }
-.note-title { max-width: 100%; padding: 0; margin: 0; overflow: hidden; color: var(--text); font-size: 16px; font-weight: 750; letter-spacing: -0.025em; text-overflow: ellipsis; white-space: nowrap; }
-.note-file { display: flex; align-items: center; gap: 9px; min-width: 0; margin-top: 3px; }
-.note-file span { overflow: hidden; color: var(--faint); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.note-file span[role="status"] { color: var(--muted); }
+/* The workspace header doubles as the window's toolbar. */
+.workspace { grid-row: 1; display: flex; min-width: 0; min-height: 0; flex-direction: column; background: var(--surface); }
+.workspace-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 12px 8px 20px; user-select: none; -webkit-user-select: none; }
+.title-stack { flex: 1; min-width: 0; line-height: 1.2; }
+.note-title { max-width: 100%; padding: 0; margin: 0; overflow: hidden; color: var(--text); font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.note-file { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 1px; }
+.note-file span { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.note-file span[role="status"]:not(:empty)::before { content: "— "; }
 .actions { display: flex; flex: none; align-items: center; gap: 8px; }
-.actions > button { padding: 6px 7px; color: var(--muted); background: transparent; border: 0; border-radius: 6px; font-size: 12px; }
-.actions > button:hover { color: var(--text); background: var(--surface-soft); }
-.editor-tools { display: flex; align-items: center; gap: 2px; padding-right: 8px; margin-right: 2px; border-right: 1px solid var(--border); }
-.insert-table, .insert-image { min-height: 28px; padding: 4px 9px; color: var(--muted); background: transparent; border: 0; border-radius: 6px; font-size: 12px; }
-.insert-table:hover, .insert-image:hover { color: var(--accent-strong); background: var(--accent-soft); }
+.actions > button { height: 32px; padding: 0 14px; color: var(--text); background: var(--control); border: 0; border-radius: 999px; box-shadow: var(--control-shadow); font-size: 13px; }
+.actions > button:hover { background: color-mix(in srgb, var(--control) 88%, var(--text)); }
+.editor-tools { display: flex; align-items: center; gap: 0; height: 32px; padding: 0 4px; border-radius: 999px; background: var(--control); box-shadow: var(--control-shadow); }
+.format-tool, .insert-table, .insert-image { min-width: 28px; height: 26px; padding: 0 8px; color: var(--text); background: transparent; border: 0; border-radius: 999px; font-size: 13px; }
+.format-tool { font-weight: 600; }
+.format-tool:hover, .insert-table:hover, .insert-image:hover { background: var(--selection); }
+.editor-tools-divider { width: 1px; height: 16px; margin: 0 3px; background: var(--border); }
 .workspace-main, .note-content { display: flex; flex: 1; min-width: 0; min-height: 0; }
 .note-content.split { overflow: hidden; }
+/* The mode class "preview" names this wrapper too; only the article inside scrolls and pads. */
+.note-content.preview { padding: 0; overflow: hidden; }
+.note-content.preview > .preview { max-width: none; }
 .note-content.split > .nr-resizable-split { flex: 1; min-width: 0; }
 .markdown-editor { position: relative; flex: 1; min-width: 0; min-height: 0; color: var(--text); background: var(--surface); font-size: 14px; }
-.format-tool { min-width: 28px; min-height: 28px; padding: 3px 7px; color: var(--muted); background: transparent; border: 0; border-radius: 5px; font-size: 12px; font-weight: 700; }
-.format-tool:hover { color: var(--accent-strong); background: var(--accent-soft); }
-.editor-tools-divider { width: 1px; height: 18px; margin: 0 4px; background: var(--border); }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.compare pre { max-height: 180px; padding: 8px; overflow: auto; white-space: pre-wrap; background: var(--surface-soft); border: 1px solid var(--border); font-size: 11px; }
-.sidebar-resizer { position: absolute; z-index: 8; top: 58px; bottom: 0; width: 10px; cursor: col-resize; touch-action: none; transform: translateX(-50%); }
+.compare pre { max-height: 180px; padding: 8px; overflow: auto; white-space: pre-wrap; background: var(--surface-soft); border-radius: 8px; font-size: 11px; }
+.sidebar-resizer { position: absolute; z-index: 8; top: 0; bottom: 0; width: 10px; cursor: col-resize; touch-action: none; transform: translateX(-50%); }
 .sidebar-resizer::before { position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: var(--accent); content: ""; opacity: 0; transition: opacity 120ms ease; }
 .sidebar-resizer:hover::before, .sidebar-resizer:focus-visible::before { opacity: 0.78; }
 .library-pane-resizer { left: var(--library-pane-width, 232px); }
 .note-pane-resizer { left: calc(var(--library-pane-width, 232px) + var(--note-pane-width, 296px)); }
 .app-shell.sidebar-hidden { grid-template-columns: 0 var(--note-pane-width, 296px) minmax(360px, 1fr); }
-.app-shell.sidebar-hidden .app-topbar { grid-template-columns: 0 var(--note-pane-width, 296px) minmax(0, 1fr); }
-.sidebar-hidden .top-brand { padding: 0; overflow: hidden; border: 0; opacity: 0; }
 .sidebar-hidden .library-pane-resizer { display: none; }
 .sidebar-hidden .note-pane-resizer { left: var(--note-pane-width, 296px); }
+/* With the sidebar hidden, the note list makes room for the traffic lights. */
+:root[data-platform="mac"] .sidebar-hidden .note-list header { padding-left: 84px; }
 
 /* Compact windows (the native minimum is 900px wide): cap the side panes so
    the note keeps its room. */
 @media (max-width: 1180px) {
   .app-shell { grid-template-columns: min(var(--library-pane-width, 232px), 196px) min(var(--note-pane-width, 296px), 248px) minmax(360px, 1fr); }
-  .app-topbar { grid-template-columns: min(var(--library-pane-width, 232px), 196px) min(var(--note-pane-width, 296px), 248px) minmax(0, 1fr); }
   .app-shell.sidebar-hidden { grid-template-columns: 0 min(var(--note-pane-width, 296px), 248px) minmax(360px, 1fr); }
-  .app-shell.sidebar-hidden .app-topbar { grid-template-columns: 0 min(var(--note-pane-width, 296px), 248px) minmax(0, 1fr); }
   .sidebar-resizer { display: none; }
   .workspace-header { padding-left: 18px; }
 }

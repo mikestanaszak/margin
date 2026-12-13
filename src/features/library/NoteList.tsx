@@ -22,6 +22,8 @@ type NoteListProps = {
   librarySelected: boolean;
   emptyMessage?: string;
   renderNote: (note: NoteSummary) => React.ReactNode;
+  /** The library search field, shown under the list title. */
+  search?: React.ReactNode;
 };
 
 export function NoteList({
@@ -34,13 +36,15 @@ export function NoteList({
   librarySelected,
   emptyMessage = "No notes here yet.",
   renderNote,
+  search,
 }: NoteListProps) {
   return (
     <section className="note-list" onKeyDown={moveBetweenNotes}>
-      <header>
+      <header data-tauri-drag-region>
         <h1>{title}</h1>
         <span>{notes.length}</span>
       </header>
+      {search}
       {shouldVirtualizeNoteList(notes.length, hierarchical) ? (
         <VirtualNoteList
           notes={notes}

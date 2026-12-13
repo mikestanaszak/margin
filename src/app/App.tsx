@@ -24,6 +24,8 @@ import {
   type MarkdownEditorHandle,
 } from "../MarkdownEditor";
 import { isMac } from "../platform";
+import type { Menu } from "@tauri-apps/api/menu";
+import { installMacMenu, type MenuCommand } from "./macMenu";
 import {
   noteForMarkdownLink,
   noteForWikiTitle,
@@ -530,6 +532,10 @@ export function App() {
     const appearance = { theme, palette };
     applyAppearance(appearance);
     storeAppearance(appearance);
+    if (isMac)
+      void native
+        .setWindowTheme(theme === "system" ? null : theme)
+        .catch(() => undefined);
   }, [palette, theme]);
   useEffect(() => {
     document.documentElement.dataset.editorFont = editorFont;
@@ -828,6 +834,46 @@ export function App() {
       view.dispatch({ selection: { anchor: title.from + 2, head: title.to } });
     view.focus();
   }, [mode, note?.path, noteSession.editorSession]);
+  /** Runs a keyboard or menu command; returns false when it does not apply. */
+  const runCommand = (command: MenuCommand) => {
+    if (!note && ["save", "view", "outline", "editMode", "splitMode", "previewMode"].includes(command))
+      return false;
+    if (command === "quickCapture") showQuickCapture();
+    else if (command === "newNote") void createNote();
+    else if (command === "search") document.querySelector<HTMLInputElement>("#note-search")?.focus();
+    else if (command === "switcher") setQuickOpen(true);
+    else if (command === "save" && note) void enqueueSave(note);
+    else if (command === "view") setViewMode(mode === "edit" ? "preview" : "edit");
+    else if (command === "editMode") setViewMode("edit");
+    else if (command === "splitMode") setViewMode("split");
+    else if (command === "previewMode") setViewMode("preview");
+    else if (command === "sidebar") setSidebarHidden((value) => !value);
+    else if (command === "outline") setOutlineOpen((value) => !value);
+    else if (command === "settings") setSettingsOpen(true);
+    else if (command === "changeLibrary") void selectLibrary();
+    return true;
+  };
+  const runMenuCommand = useRef(runCommand);
+  runMenuCommand.current = runCommand;
+  useEffect(() => {
+    if (!isMac) return;
+    let menu: Menu | undefined;
+    let cancelled = false;
+    void installMacMenu(shortcuts, (command) => {
+      // Menu shortcuts arrive before the webview sees the key, so they must
+      // respect open dialogs exactly like the keydown handler does.
+      if (!isModalOpen()) runMenuCommand.current(command);
+    })
+      .then((installed) => {
+        if (cancelled) void installed.close();
+        else menu = installed;
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      void menu?.close();
+    };
+  }, [shortcuts]);
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       // Dialogs own the keyboard while open; app shortcuts must not act
@@ -838,31 +884,10 @@ export function App() {
         setOutlineOpen(false);
         return;
       }
-      if (matchesShortcut(event, shortcuts.quickCapture)) {
-        event.preventDefault();
-        showQuickCapture();
-      } else if (matchesShortcut(event, shortcuts.newNote)) {
-        event.preventDefault();
-        void createNote();
-      } else if (matchesShortcut(event, shortcuts.search)) {
-        event.preventDefault();
-        document.querySelector<HTMLInputElement>("#note-search")?.focus();
-      } else if (matchesShortcut(event, shortcuts.switcher)) {
-        event.preventDefault();
-        setQuickOpen(true);
-      } else if (matchesShortcut(event, shortcuts.save) && note) {
-        event.preventDefault();
-        void enqueueSave(note);
-      } else if (matchesShortcut(event, shortcuts.view) && note) {
-        event.preventDefault();
-        setViewMode(mode === "edit" ? "preview" : "edit");
-      } else if (matchesShortcut(event, shortcuts.sidebar)) {
-        event.preventDefault();
-        setSidebarHidden((value) => !value);
-      } else if (matchesShortcut(event, shortcuts.outline) && note) {
-        event.preventDefault();
-        setOutlineOpen((value) => !value);
-      }
+      const command = (Object.keys(shortcuts) as (keyof Shortcuts)[]).find(
+        (id) => matchesShortcut(event, shortcuts[id]),
+      );
+      if (command && runCommand(command)) event.preventDefault();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -1800,64 +1825,6 @@ export function App() {
         } as React.CSSProperties
       }
     >
-      <header className="app-topbar">
-        <div className="top-brand">
-          <span className="brand-mark">✦</span>
-          <span>Margin</span>
-        </div>
-        <label className="top-search">
-          <svg
-            className="top-search-icon"
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-          >
-            <circle cx="7" cy="7" r="4.75" />
-            <path d="m10.5 10.5 3.25 3.25" />
-          </svg>
-          <input
-            id="note-search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && visibleNotes[0]) {
-                event.preventDefault();
-                openNote(visibleNotes[0]);
-              } else if (event.key === "Escape" && query) {
-                event.preventDefault();
-                setQuery("");
-              } else if (event.key === "ArrowDown") {
-                event.preventDefault();
-                document
-                  .querySelector<HTMLElement>(".note-list .nr-note-main")
-                  ?.focus();
-              }
-            }}
-            placeholder="Search notes"
-          />
-          <kbd>{formatShortcut(shortcuts.search)}</kbd>
-        </label>
-        <div className="topbar-actions">
-          {availableUpdate && (
-            <button
-              className="update-available"
-              onClick={() => updateController.openDialog()}
-            >
-              Update {availableUpdate.version}
-            </button>
-          )}
-          <button
-            className="icon-button"
-            aria-label="Settings"
-            title="Settings"
-            onClick={() => setSettingsOpen(true)}
-          >
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M10 12.6a2.6 2.6 0 1 0 0-5.2 2.6 2.6 0 0 0 0 5.2Z" />
-              <path d="M16.1 12.2a1.3 1.3 0 0 0 .26 1.43l.05.05a1.58 1.58 0 1 1-2.23 2.23l-.05-.05a1.3 1.3 0 0 0-1.43-.26 1.3 1.3 0 0 0-.79 1.19v.14a1.58 1.58 0 0 1-3.16 0v-.07a1.3 1.3 0 0 0-.85-1.19 1.3 1.3 0 0 0-1.43.26l-.05.05a1.58 1.58 0 1 1-2.23-2.23l.05-.05a1.3 1.3 0 0 0 .26-1.43 1.3 1.3 0 0 0-1.19-.79h-.14a1.58 1.58 0 0 1 0-3.16h.07a1.3 1.3 0 0 0 1.19-.85 1.3 1.3 0 0 0-.26-1.43l-.05-.05a1.58 1.58 0 1 1 2.23-2.23l.05.05a1.3 1.3 0 0 0 1.43.26h.06a1.3 1.3 0 0 0 .79-1.19v-.14a1.58 1.58 0 0 1 3.16 0v.07a1.3 1.3 0 0 0 .79 1.19 1.3 1.3 0 0 0 1.43-.26l.05-.05a1.58 1.58 0 1 1 2.23 2.23l-.05.05a1.3 1.3 0 0 0-.26 1.43v.06a1.3 1.3 0 0 0 1.19.79h.14a1.58 1.58 0 0 1 0 3.16h-.07a1.3 1.3 0 0 0-1.19.79Z" />
-            </svg>
-          </button>
-        </div>
-      </header>
       <LibraryNavigation
         filter={filter.type}
         selectedFolder={filter.type === "folder" ? filter.folder : undefined}
@@ -1891,6 +1858,17 @@ export function App() {
         onRenameFolder={setFolderRenameTarget}
         onDeleteFolder={(folder) => void deleteFolder(folder)}
         onChangeLibrary={() => void selectLibrary()}
+        onOpenSettings={() => setSettingsOpen(true)}
+        update={
+          availableUpdate && (
+            <button
+              className="update-available"
+              onClick={() => updateController.openDialog()}
+            >
+              Update {availableUpdate.version}
+            </button>
+          )
+        }
       />
       <ColumnResizeHandle
         className="library-pane-resizer"
@@ -1910,6 +1888,39 @@ export function App() {
       />
       <NoteList
         title={listTitle}
+        search={
+          <label className="top-search">
+            <svg
+              className="top-search-icon"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <circle cx="7" cy="7" r="4.75" />
+              <path d="m10.5 10.5 3.25 3.25" />
+            </svg>
+            <input
+              id="note-search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && visibleNotes[0]) {
+                  event.preventDefault();
+                  openNote(visibleNotes[0]);
+                } else if (event.key === "Escape" && query) {
+                  event.preventDefault();
+                  setQuery("");
+                } else if (event.key === "ArrowDown") {
+                  event.preventDefault();
+                  document
+                    .querySelector<HTMLElement>(".note-list .nr-note-main")
+                    ?.focus();
+                }
+              }}
+              placeholder="Search notes"
+            />
+            <kbd>{formatShortcut(shortcuts.search)}</kbd>
+          </label>
+        }
         notes={visibleNotes}
         activePath={activePath}
         folders={folders}
@@ -1929,7 +1940,7 @@ export function App() {
       <section className="workspace">
         {note ? (
           <>
-            <header className="workspace-header">
+            <header className="workspace-header" data-tauri-drag-region>
               <div className="title-stack">
                 <h1 className="note-title">{note.title}</h1>
                 <div className="note-file">
