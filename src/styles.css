@@ -163,3 +163,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 :where(.modal header button:hover) { color: var(--text); background: var(--surface-soft); }
 :where(.modal button.primary) { color: var(--on-accent); background: var(--accent); border-color: transparent; }
 :where(.modal button.primary:hover) { background: var(--accent-strong); }
+
+/* macOS: dialogs are sheets that drop from under the toolbar. */
+:root[data-platform="mac"] .modal-backdrop:not(.quick-capture-backdrop) { place-items: start center; align-items: start; padding: 52px 16px 16px; background: rgb(0 0 0 / 10%); }
+:root[data-platform="mac"] .modal-backdrop:not(.quick-capture-backdrop) > .modal { max-height: calc(100vh - 68px); margin: 0; border-radius: 14px; animation: sheet-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { :root[data-platform="mac"] .modal-backdrop > .modal { animation: none; } }

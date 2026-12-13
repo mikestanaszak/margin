@@ -24,6 +24,8 @@ import {
   type MarkdownEditorHandle,
 } from "../MarkdownEditor";
 import { isMac } from "../platform";
+import type { Menu } from "@tauri-apps/api/menu";
+import { installMacMenu, type MenuCommand } from "./macMenu";
 import {
   noteForMarkdownLink,
   noteForWikiTitle,
@@ -832,6 +834,46 @@ export function App() {
       view.dispatch({ selection: { anchor: title.from + 2, head: title.to } });
     view.focus();
   }, [mode, note?.path, noteSession.editorSession]);
+  /** Runs a keyboard or menu command; returns false when it does not apply. */
+  const runCommand = (command: MenuCommand) => {
+    if (!note && ["save", "view", "outline", "editMode", "splitMode", "previewMode"].includes(command))
+      return false;
+    if (command === "quickCapture") showQuickCapture();
+    else if (command === "newNote") void createNote();
+    else if (command === "search") document.querySelector<HTMLInputElement>("#note-search")?.focus();
+    else if (command === "switcher") setQuickOpen(true);
+    else if (command === "save" && note) void enqueueSave(note);
+    else if (command === "view") setViewMode(mode === "edit" ? "preview" : "edit");
+    else if (command === "editMode") setViewMode("edit");
+    else if (command === "splitMode") setViewMode("split");
+    else if (command === "previewMode") setViewMode("preview");
+    else if (command === "sidebar") setSidebarHidden((value) => !value);
+    else if (command === "outline") setOutlineOpen((value) => !value);
+    else if (command === "settings") setSettingsOpen(true);
+    else if (command === "changeLibrary") void selectLibrary();
+    return true;
+  };
+  const runMenuCommand = useRef(runCommand);
+  runMenuCommand.current = runCommand;
+  useEffect(() => {
+    if (!isMac) return;
+    let menu: Menu | undefined;
+    let cancelled = false;
+    void installMacMenu(shortcuts, (command) => {
+      // Menu shortcuts arrive before the webview sees the key, so they must
+      // respect open dialogs exactly like the keydown handler does.
+      if (!isModalOpen()) runMenuCommand.current(command);
+    })
+      .then((installed) => {
+        if (cancelled) void installed.close();
+        else menu = installed;
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      void menu?.close();
+    };
+  }, [shortcuts]);
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       // Dialogs own the keyboard while open; app shortcuts must not act
@@ -842,31 +884,10 @@ export function App() {
         setOutlineOpen(false);
         return;
       }
-      if (matchesShortcut(event, shortcuts.quickCapture)) {
-        event.preventDefault();
-        showQuickCapture();
-      } else if (matchesShortcut(event, shortcuts.newNote)) {
-        event.preventDefault();
-        void createNote();
-      } else if (matchesShortcut(event, shortcuts.search)) {
-        event.preventDefault();
-        document.querySelector<HTMLInputElement>("#note-search")?.focus();
-      } else if (matchesShortcut(event, shortcuts.switcher)) {
-        event.preventDefault();
-        setQuickOpen(true);
-      } else if (matchesShortcut(event, shortcuts.save) && note) {
-        event.preventDefault();
-        void enqueueSave(note);
-      } else if (matchesShortcut(event, shortcuts.view) && note) {
-        event.preventDefault();
-        setViewMode(mode === "edit" ? "preview" : "edit");
-      } else if (matchesShortcut(event, shortcuts.sidebar)) {
-        event.preventDefault();
-        setSidebarHidden((value) => !value);
-      } else if (matchesShortcut(event, shortcuts.outline) && note) {
-        event.preventDefault();
-        setOutlineOpen((value) => !value);
-      }
+      const command = (Object.keys(shortcuts) as (keyof Shortcuts)[]).find(
+        (id) => matchesShortcut(event, shortcuts[id]),
+      );
+      if (command && runCommand(command)) event.preventDefault();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);

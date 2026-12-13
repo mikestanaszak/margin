@@ -51,7 +51,7 @@
 ### Desktop and updates
 
 - Native Tauri app for Windows, Apple Silicon macOS, and x64 Linux (`.deb` and AppImage releases).
-- On macOS the window follows platform conventions: the traffic lights sit in a translucent, floating sidebar, the note header is the toolbar (title, save state, formatting, and the view switch), the interface uses the system fonts (SF Pro, New York, SF Mono), and choosing Light or Dark also switches the native window material. Other platforms get the same layout with an opaque sidebar.
+- On macOS the window follows platform conventions: the traffic lights sit in a translucent, floating sidebar, the note header is the toolbar (title, save state, formatting, and the view switch), the interface uses the system fonts (SF Pro, New York, SF Mono), and choosing Light or Dark also switches the native window material. Other platforms get the same layout with an opaque sidebar. The menu bar has Margin, File, Edit, View, and Window menus whose shortcuts follow the user's keyboard settings, and dialogs open as sheets below the toolbar.
 - The library search field sits at the top of the note list; Settings opens from the sidebar footer.
 - Margin registers as an editor for `.md` and `.markdown` files. Files already
   inside the selected library open directly; files outside it can be opened as

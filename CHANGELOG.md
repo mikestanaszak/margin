@@ -2,6 +2,14 @@
 
 All notable user-facing changes to Margin are documented here.
 
+## 0.7.0 — 2026-12-13
+
+### Changed
+
+- A new "Quiet paper" look: calmer greys with Margin green, system fonts, and a serif reading view on a centered column.
+- On macOS, Margin looks like a native Mac app: a translucent floating sidebar beside the traffic lights, a unified toolbar showing the note title and save state, a full menu bar (File, Edit, View, Window) whose shortcuts follow your settings, and dialogs that drop down as sheets.
+- Search sits at the top of the note list, and Settings opens from the gear in the sidebar footer (or ⌘, on macOS).
+
 ## 0.6.3 — 2026-12-11
 
 ### Fixed
