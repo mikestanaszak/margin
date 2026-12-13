@@ -6,8 +6,9 @@
 
 - Local Markdown libraries: recursive indexing, external-file refresh, and normal UTF-8 `.md` files.
 - Tags are read from YAML front matter, normalized by trimming duplicates case-insensitively, shown as read-only labels on note cards and in Quick Open, and included in ranked search. Tag editing and tag filtering are not included.
-- First H1 is the note title; filenames stay aligned with titles. When a title rename changes a filename, Margin repairs only unambiguous internal relative Markdown links and leaves external URLs, anchors, absolute paths, and unresolved links untouched.
+- First H1 is the note title; filenames stay aligned with titles. When a title rename changes a filename, Margin repairs only unambiguous internal relative Markdown links and leaves external URLs, anchors, absolute paths, and unresolved links untouched. A title rename also rewrites `[[Old title]]` wiki links (keeping labels) when the old title named exactly one note.
 - Notes can be created, duplicated, renamed, moved, trashed, restored, permanently deleted, and revealed in Finder or File Explorer.
+- Version history keeps earlier copies of each managed note in the app-data folder (never in the library): at most one copy per ten minutes of saving, identical copies skipped, 50 per note, following the note through renames. Version History… in the note menu (and File menu on macOS) previews and restores a copy; the replaced content is kept first.
 - Folders can be created, nested, renamed by double-clicking their name, and moved to Trash. The inline plus button adds a subfolder.
 - Selecting a parent folder groups notes by nested folders instead of flattening them.
 - Favorites, All notes, Trash, folder counts, folder collapse state, and resizable navigation panes.
@@ -24,7 +25,7 @@
 - Preview tasks are clickable and save their completion state.
 - Preview keeps bullets and numbers visible beside tasks, including nested lists. Checkboxes sit beside the first line; wrapped task text and long links stay aligned with the item text without overflowing the pane.
 - Tables can be edited in place, with row/column insertion, deletion, and reordering.
-- Internal Markdown and wiki links open the matching note. Resolved relative Markdown links and unambiguous wiki links share one backlink graph and populate the receiving note's Linked from list; external URLs, anchors, absolute paths, ambiguous targets, and unresolved targets do not. Web links open in the system browser, and creating a missing note from a link remains deferred.
+- Internal Markdown and wiki links open the matching note. Resolved relative Markdown links and unambiguous wiki links share one backlink graph and populate the receiving note's Linked from list; external URLs, anchors, absolute paths, ambiguous targets, and unresolved targets do not. Web links open in the system browser. Clicking an unresolved `[[Title]]` link in Preview, or Cmd/Ctrl+clicking it in the editor, creates that note in the linking note's folder; Preview shows such links dimmed with a dashed underline.
 - Inline code can be selected with a double-click.
 - Typing after an opening triple-backtick suggests supported Highlight.js language names and common aliases without restricting custom identifiers.
 - Enter accepts the highlighted code-language suggestion; Tab dismisses suggestions and indents. Cmd/Ctrl+A selects the complete active note without selecting the surrounding interface.
@@ -67,7 +68,7 @@
 
 - Optional Git-aware library status and version history.
 - Improved imports from popular Markdown exports.
-- Optional graph views and unresolved-link note creation.
+- Optional graph views.
 - Optional tag editing and tag-based library filtering.
 - Optional synchronization while preserving portable Markdown files and local-first ownership.
 - Optional AI-agent integrations for user-directed note drafting, summarizing, organizing, and appending work logs, with explicit per-action approval and no automatic access to a library.

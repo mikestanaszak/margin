@@ -60,6 +60,9 @@
       await delay(test.saveDelayMs);
       return { status: "saved", note: saved };
     },
+    list_note_versions: () => [{ id: "1765600000000.md", saved: 1765600000000 }],
+    read_note_version: () => "# Welcome\n\nAn earlier draft.\n",
+    snapshot_note: () => null,
     search_library: () => [],
     find_backlinks: () => [],
     "plugin:event|listen": () => nextCallback++,
