@@ -770,12 +770,48 @@ fn rewrite_markdown_links(body: &str, source: &Path, old_path: &Path, new_path: 
     output
 }
 
+/// A title change that `[[wiki links]]` should follow. Wiki links resolve by
+/// title, case-insensitively, so they are only rewritten when the old title
+/// named exactly one note.
+pub(crate) struct TitleRename<'a> {
+    pub(crate) old: &'a str,
+    pub(crate) new: &'a str,
+}
+
+fn titles_match(left: &str, right: &str) -> bool {
+    left.to_lowercase() == right.to_lowercase()
+}
+
+/// Rewrites `[[Old]]` and `[[Old|label]]` to the new title, keeping labels,
+/// spacing, and links inside code untouched.
+fn rewrite_wiki_links(body: &str, rename: &TitleRename) -> String {
+    let mut output = String::with_capacity(body.len());
+    let mut cursor = 0;
+    for link in scan_markdown_links(body) {
+        let LinkTarget::Wiki(target) = link.target else {
+            continue;
+        };
+        if !titles_match(&target, rename.old) {
+            continue;
+        }
+        let inner = &body[link.target_start..link.target_end];
+        let name = inner.split('|').next().unwrap_or("");
+        let start = link.target_start + (name.len() - name.trim_start().len());
+        output.push_str(&body[cursor..start]);
+        output.push_str(rename.new);
+        cursor = start + name.trim().len();
+    }
+    output.push_str(&body[cursor..]);
+    output
+}
+
 fn plan_link_rewrites(
     library: &Path,
     old_path: &Path,
     new_path: &Path,
+    title_rename: Option<&TitleRename>,
 ) -> Result<Vec<LinkRewrite>, String> {
-    let mut rewrites = Vec::new();
+    let mut notes = Vec::new();
     for entry in WalkDir::new(library)
         .min_depth(1)
         .into_iter()
@@ -786,14 +822,35 @@ fn plan_link_rewrites(
             continue;
         }
         let content = fs::read_to_string(entry.path()).map_err(|error| error.to_string())?;
+        notes.push((entry.path().to_path_buf(), content));
+    }
+
+    let title_rename = title_rename.filter(|rename| {
+        !titles_match(rename.old, rename.new)
+            && notes
+                .iter()
+                .filter(|(path, content)| {
+                    let fallback = path.file_stem().and_then(|v| v.to_str()).unwrap_or("");
+                    let body = &content[markdown_body_offset(content)..];
+                    titles_match(&title_from_body(body, fallback), rename.old)
+                })
+                .count()
+                == 1
+    });
+
+    let mut rewrites = Vec::new();
+    for (path, content) in notes {
         let body_offset = markdown_body_offset(&content);
-        let rewritten_body =
-            rewrite_markdown_links(&content[body_offset..], entry.path(), old_path, new_path);
+        let mut rewritten_body =
+            rewrite_markdown_links(&content[body_offset..], &path, old_path, new_path);
+        if let Some(rename) = title_rename {
+            rewritten_body = rewrite_wiki_links(&rewritten_body, rename);
+        }
         if rewritten_body != content[body_offset..] {
             rewrites.push(LinkRewrite {
-                path: entry.path().to_path_buf(),
                 original: content.as_bytes().to_vec(),
                 content: format!("{}{}", &content[..body_offset], rewritten_body),
+                path,
             });
         }
     }
@@ -1199,11 +1256,13 @@ fn save_note_checked(
     library: Option<&Path>,
 ) -> Result<NoteDocument, SaveNoteFailure> {
     let path = PathBuf::from(&note.path);
+    let mut previous_title = None;
     if path.exists() {
         let disk = read_note_file(&path).map_err(SaveNoteFailure::Error)?;
         if note.revision.is_empty() || note.revision != disk.revision {
             return Err(SaveNoteFailure::Conflict(Box::new(disk)));
         }
+        previous_title = Some(disk.title);
     } else if !note.revision.is_empty() {
         return Err(SaveNoteFailure::Error(
             "The note no longer exists on disk".into(),
@@ -1244,7 +1303,12 @@ fn save_note_checked(
     } else {
         let mut rewrites = match library {
             Some(library) if path.starts_with(library) && destination.starts_with(library) => {
-                plan_link_rewrites(library, &path, &destination).map_err(SaveNoteFailure::Error)?
+                let title_rename = previous_title.as_deref().map(|old| TitleRename {
+                    old,
+                    new: title.as_str(),
+                });
+                plan_link_rewrites(library, &path, &destination, title_rename.as_ref())
+                    .map_err(SaveNoteFailure::Error)?
             }
             _ => Vec::new(),
         };
@@ -2005,6 +2069,72 @@ mod tests {
     }
 
     #[test]
+    fn title_renames_repair_unambiguous_wiki_links() {
+        let library = temporary_library();
+        fs::create_dir_all(&library).unwrap();
+        let library_path = library.to_string_lossy().to_string();
+        let old_path = library.join("Old title.md");
+        let links_path = library.join("Links.md");
+        let result = (|| -> Result<(), String> {
+            fs::write(&old_path, "# Old title\n").map_err(|error| error.to_string())?;
+            fs::write(
+                &links_path,
+                "# Links\n\n[[Old title]] [[ old TITLE | label]] [[Old title extra]]\n`[[Old title]]`\n",
+            )
+            .map_err(|error| error.to_string())?;
+
+            let mut note =
+                read_note_file(&fs::canonicalize(&old_path).map_err(|e| e.to_string())?)?;
+            note.body = "# New title\n".into();
+            match save_note(note, library_path) {
+                SaveNoteResult::Saved { .. } => {}
+                SaveNoteResult::Conflict { .. } => return Err("unexpected conflict".into()),
+                SaveNoteResult::Error { message } => return Err(message),
+            }
+
+            let links = fs::read_to_string(&links_path).map_err(|error| error.to_string())?;
+            assert_eq!(
+                links,
+                "# Links\n\n[[New title]] [[ New title | label]] [[Old title extra]]\n`[[Old title]]`\n"
+            );
+            Ok(())
+        })();
+        fs::remove_dir_all(&library).ok();
+        result.unwrap();
+    }
+
+    #[test]
+    fn title_renames_leave_ambiguous_wiki_links_alone() {
+        let library = temporary_library();
+        fs::create_dir_all(library.join("Other")).unwrap();
+        let library_path = library.to_string_lossy().to_string();
+        let old_path = library.join("Shared.md");
+        let links_path = library.join("Links.md");
+        let result = (|| -> Result<(), String> {
+            fs::write(&old_path, "# Shared\n").map_err(|error| error.to_string())?;
+            fs::write(library.join("Other").join("Shared.md"), "# Shared\n")
+                .map_err(|error| error.to_string())?;
+            fs::write(&links_path, "# Links\n\n[[Shared]]\n")
+                .map_err(|error| error.to_string())?;
+
+            let mut note =
+                read_note_file(&fs::canonicalize(&old_path).map_err(|e| e.to_string())?)?;
+            note.body = "# Renamed\n".into();
+            match save_note(note, library_path) {
+                SaveNoteResult::Saved { .. } => {}
+                SaveNoteResult::Conflict { .. } => return Err("unexpected conflict".into()),
+                SaveNoteResult::Error { message } => return Err(message),
+            }
+
+            let links = fs::read_to_string(&links_path).map_err(|error| error.to_string())?;
+            assert_eq!(links, "# Links\n\n[[Shared]]\n");
+            Ok(())
+        })();
+        fs::remove_dir_all(&library).ok();
+        result.unwrap();
+    }
+
+    #[test]
     fn filename_renames_repair_relative_markdown_extension_links() {
         let library = temporary_library();
         fs::create_dir_all(library.join("Projects")).unwrap();
@@ -2299,7 +2429,7 @@ mod tests {
         fs::write(&links, "# Links\n\n[Old](Old.md)\n").unwrap();
 
         let result = (|| -> Result<(), String> {
-            let rewrites = plan_link_rewrites(&library, &old_path, &new_path)?;
+            let rewrites = plan_link_rewrites(&library, &old_path, &new_path, None)?;
             fs::write(&links, "# Links\n\nexternal\n").map_err(|error| error.to_string())?;
 
             let error =

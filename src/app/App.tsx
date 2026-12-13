@@ -962,6 +962,20 @@ export function App() {
       setStatus(`Could not create note: ${String(error)}`);
     }
   };
+  const createNoteRef = useRef(createNote);
+  createNoteRef.current = createNote;
+  /** Creates the note a `[[Title]]` link names, beside the linking note. */
+  const createLinkedNote = useCallback(
+    async (title: string) => {
+      const current = noteRef.current;
+      const folder =
+        notes.find((item) => current && item.path === current.path)?.folder ||
+        null;
+      await createNoteRef.current(folder, `# ${title.trim()}\n\n`);
+      setMode((mode) => (mode === "preview" ? "edit" : mode));
+    },
+    [notes],
+  );
   const openToday = async () => {
     const title = todayTitle();
     const existing = notes.find(
@@ -1508,7 +1522,7 @@ export function App() {
       if (link.kind === "wiki") {
         const target = noteForWikiTitle(link.title, notes);
         if (target) openLinkedNote(target);
-        else setStatus(`No note is titled “${link.title}”`);
+        else void createLinkedNote(link.title);
         return;
       }
       const target = noteForMarkdownLink(link.href, current.path, notes);
@@ -1516,7 +1530,7 @@ export function App() {
       else if (!link.href.startsWith("#"))
         openExternalLink(link.href, setStatus);
     },
-    [notes, openLinkedNote],
+    [notes, openLinkedNote, createLinkedNote],
   );
   const linkTargets = useMemo(
     () =>
@@ -1593,6 +1607,7 @@ export function App() {
         notePath={note.path}
         notes={notes}
         onOpen={openLinkedNote}
+        onCreateNote={createLinkedNote}
         onOpenExternalError={setStatus}
         editable={isManagedNote}
         onEditTable={isManagedNote ? setTableEditorIndex : () => undefined}

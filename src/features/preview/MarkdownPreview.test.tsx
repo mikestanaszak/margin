@@ -47,6 +47,26 @@ describe("Markdown preview", () => {
     expect(preview.querySelector("pre")?.textContent).toContain("[[ -f a ]]");
   });
 
+  it("creates the note a missing wiki link names when clicked", () => {
+    const onCreateNote = vi.fn();
+    const preview = render(
+      <MarkdownPreview
+        markdown="See [[Alpha]] and [[New idea|the idea]]."
+        notePath="/library/Plan.md"
+        notes={notes}
+        onOpen={() => undefined}
+        onCreateNote={onCreateNote}
+        onEditTable={() => undefined}
+        onToggleTask={() => undefined}
+      />,
+    ).container;
+    const [existing, missing] = [...preview.querySelectorAll("a")];
+    expect(existing.classList.contains("missing-note-link")).toBe(false);
+    expect(missing.classList.contains("missing-note-link")).toBe(true);
+    fireEvent.click(missing);
+    expect(onCreateNote).toHaveBeenCalledWith("New idea");
+  });
+
   it("keeps rendering links with malformed percent escapes", () => {
     const preview = renderPreview("[Budget](100%.md) and ![chart](50%.png)");
     expect(preview.querySelector("a")?.textContent).toBe("Budget");
