@@ -76,7 +76,6 @@ import {
 import { createRefreshCoordinator } from "./app/refresh-coordinator";
 import {
   CascadingNoteOptions,
-  FolderNoteTree,
   FolderTree,
 } from "./features/library/LibraryNavigation";
 import { MarkdownPreview } from "./features/preview/MarkdownPreview";
@@ -275,7 +274,7 @@ describe("pane size preferences", () => {
   it.each([null, "", "   ", "invalid", "320"])(
     "uses readable defaults for missing sizes and preserves saved widths (%s)",
     (saved) => {
-      const keys = ["markdown-notes.library-pane-width", "markdown-notes.note-pane-width"];
+      const keys = ["markdown-notes.library-pane-width"];
       const previous = keys.map((key) => localStorage.getItem(key));
       for (const key of keys) {
         if (saved === null) localStorage.removeItem(key);
@@ -285,9 +284,7 @@ describe("pane size preferences", () => {
       try {
         const shell = screen.getByRole("main");
         expect(shell.style.getPropertyValue("--library-pane-width"))
-          .toBe(saved === "320" ? "320px" : "232px");
-        expect(shell.style.getPropertyValue("--note-pane-width"))
-          .toBe(saved === "320" ? "320px" : "296px");
+          .toBe(saved === "320" ? "320px" : "272px");
       } finally {
         view.unmount();
         keys.forEach((key, index) => {
@@ -916,15 +913,15 @@ describe("navigation structures and safety dialogs", () => {
     expect(screen.queryByRole("button", { name: "Rename Work" })).not.toBeInTheDocument();
   });
 
-  it("keeps selected-folder notes grouped under their nested folders", () => {
+  it("nests notes under their folders in the library tree", () => {
     const treeNotes = [
       { ...notes[0], folder: "Work/Ideas", title: "Idea one" },
-      { ...notes[1], folder: "Work/Personal", title: "Personal one" },
-      { ...notes[1], path: "C:/Notes/Work/Personal/Two.md", folder: "Work/Personal", title: "Personal two" },
+      { ...notes[1], folder: "", title: "Loose note" },
+      { ...notes[1], path: "C:/Notes/Work/Two.md", folder: "Work", title: "Work note" },
     ];
-    render(<FolderNoteTree root="Work" folders={["Work", "Work/Ideas", "Work/Personal"]} notes={treeNotes} renderNote={note => <p key={note.path}>{note.title}</p>} />);
-    expect(screen.getByText("Ideas").closest("section")).toHaveTextContent("Ideas1Idea one");
-    expect(screen.getByText("Personal").closest("section")).toHaveTextContent("Personal2Personal onePersonal two");
+    const { container } = render(<FolderTree folders={["Work", "Work/Ideas"]} counts={{}} collapsed={["Work/Ideas"]} onSelect={() => undefined} onToggle={() => undefined} onAddSubfolder={() => undefined} onRename={() => undefined} onDelete={() => undefined} notes={treeNotes} renderNote={(note) => note.title} />);
+    expect(container.querySelector(".folder-tree")).toHaveTextContent("▾Work0＋×▾Ideas0＋×Work noteLoose note");
+    expect(screen.getByRole("button", { name: "Expand Ideas" })).toBeInTheDocument();
   });
 
   it("keeps both external-conflict choices explicit", () => {
