@@ -1,8 +1,14 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import MermaidDiagram from "./MermaidDiagram";
 
 const source = "flowchart LR\n  Start --> Finish";
+
+// Loading Mermaid takes about a second on a cold CI runner, which would use
+// up the whole findByRole wait in the first test.
+beforeAll(async () => {
+  await import("mermaid");
+});
 
 afterEach(() => {
   delete document.documentElement.dataset.theme;
