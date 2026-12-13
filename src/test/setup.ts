@@ -2,10 +2,10 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 
-// Full-app renders can take over a second on shared CI runners (notably
-// Windows), so give findBy/waitFor more room than the 1s default.
-configure({ asyncUtilTimeout: 5000 });
 afterEach(() => cleanup());
+
+// Windows CI runners can take over a second to settle a full App render.
+configure({ asyncUtilTimeout: 5000 });
 
 Object.defineProperty(window, "matchMedia", {
   configurable: true,
