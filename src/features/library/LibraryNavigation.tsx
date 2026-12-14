@@ -95,7 +95,7 @@ export function LibraryNavigation({
   return (
     <aside className="sidebar" aria-label="Library navigation">
       {/* Empty title bar area: drags the window and, on macOS, holds the traffic lights. */}
-      <div className="sidebar-titlebar" data-tauri-drag-region>
+      <div className="sidebar-titlebar" data-tauri-drag-region="deep">
         <button
           className="new-note"
           aria-label="New note"

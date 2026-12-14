@@ -418,6 +418,32 @@ pub(crate) fn delete_note_permanently(path: String, library_path: String) -> Res
     Ok(())
 }
 
+/// Permanently deletes everything in the library's trash. Symlinks are removed
+/// as links and never followed.
+#[tauri::command]
+pub(crate) fn empty_trash(library_path: String) -> Result<(), String> {
+    let library = canonical_library_root(library_path)?;
+    let trash = trash_folder(&library);
+    let entries = match fs::read_dir(&trash) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error.to_string()),
+    };
+    for entry in entries {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        let is_dir = fs::symlink_metadata(&path)
+            .map_err(|e| e.to_string())?
+            .is_dir();
+        if is_dir {
+            fs::remove_dir_all(&path)
+        } else {
+            fs::remove_file(&path)
+        }
+        .map_err(|error| format!("Could not empty the trash: {error}"))?;
+    }
+    Ok(())
+}
+
 fn unique_temporary_path(path: &Path) -> PathBuf {
     let file_name = path
         .file_name()
@@ -1613,13 +1639,14 @@ pub(crate) fn move_folder_to_trash(folder: String, library_path: String) -> Resu
 mod tests {
     use super::{
         apply_staged_file_updates, apply_staged_file_updates_with_hook, body_with_title,
-        create_folder, create_note, delete_note_permanently, duplicate_note, import_markdown_file,
-        move_folder_to_trash, move_note_to_folder, move_note_to_trash, normalize_tags,
-        plan_link_rewrites, read_library_note_file, read_note_file, rename_file_safely,
-        rename_file_safely_with_forced_link_failure, rename_file_safely_with_hook, rename_folder,
-        rename_note, resolve_relative_markdown_target, restore_note_from_trash, save_note_document,
-        save_note_with_history, scan_markdown_links, split_front_matter, stage_file_updates,
-        title_from_body, LinkRewrite, LinkTarget, StagedUpdatePhase,
+        create_folder, create_note, delete_note_permanently, duplicate_note, empty_trash,
+        import_markdown_file, move_folder_to_trash, move_note_to_folder, move_note_to_trash,
+        normalize_tags, plan_link_rewrites, read_library_note_file, read_note_file,
+        rename_file_safely, rename_file_safely_with_forced_link_failure,
+        rename_file_safely_with_hook, rename_folder, rename_note, resolve_relative_markdown_target,
+        restore_note_from_trash, save_note_document, save_note_with_history, scan_markdown_links,
+        split_front_matter, stage_file_updates, title_from_body, LinkRewrite, LinkTarget,
+        StagedUpdatePhase,
     };
     #[cfg(unix)]
     use crate::library::load_library;
@@ -2039,6 +2066,11 @@ mod tests {
                 .join("Completed")
                 .join("Completed work.md")
                 .exists());
+
+            empty_trash(library_path.clone())?;
+            let trash = library.join(".markdown-notes").join("trash");
+            assert_eq!(fs::read_dir(&trash).map_err(|e| e.to_string())?.count(), 0);
+            assert!(library.join("Triage").join("Triage item.md").exists());
             Ok(())
         })();
         fs::remove_dir_all(&library).ok();
