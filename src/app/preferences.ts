@@ -15,6 +15,8 @@ export const storageKeys = {
   outlinePaneWidth: "markdown-notes.outline-pane-width",
   splitRatio: "markdown-notes.split-ratio",
   editorFont: "margin.editor-font",
+  readingFont: "margin.reading-font",
+  textZoom: "margin.text-zoom",
 } as const;
 
 export type EditorFont = "mono" | "sans";
@@ -23,6 +25,26 @@ export function loadEditorFont(): EditorFont {
   return localStorage.getItem(storageKeys.editorFont) === "sans"
     ? "sans"
     : "mono";
+}
+
+export type ReadingFont = "sans" | "rounded" | "serif";
+
+export function loadReadingFont(): ReadingFont {
+  const saved = localStorage.getItem(storageKeys.readingFont);
+  return saved === "rounded" || saved === "serif" ? saved : "sans";
+}
+
+export const textZoomLimits = { min: 0.7, max: 2, step: 0.1 } as const;
+
+/** Clamps a text zoom factor to the supported range, rounded to tenths. */
+export function clampTextZoom(value: number) {
+  const { min, max } = textZoomLimits;
+  return Math.round(clamp(value, min, max) * 10) / 10;
+}
+
+export function loadTextZoom(): number {
+  const saved = Number(localStorage.getItem(storageKeys.textZoom));
+  return saved ? clampTextZoom(saved) : 1;
 }
 
 export const defaultShortcuts: Shortcuts = {

@@ -5,6 +5,7 @@ import {
   Submenu,
 } from "@tauri-apps/api/menu";
 import type { Shortcuts } from "../features/settings/SettingsDialog";
+import { isMac } from "../platform";
 
 export type MenuCommand =
   | keyof Shortcuts
@@ -14,7 +15,26 @@ export type MenuCommand =
   | "previewMode"
   | "changeLibrary"
   | "history"
-  | "emptyTrash";
+  | "emptyTrash"
+  | "zoomIn"
+  | "zoomOut"
+  | "zoomReset";
+
+const zoomKeys: Record<string, MenuCommand> = {
+  "=": "zoomIn",
+  "+": "zoomIn",
+  "-": "zoomOut",
+  _: "zoomOut",
+  "0": "zoomReset",
+};
+
+/** Matches the fixed text zoom keys: Cmd (Ctrl elsewhere) with +, - or 0. */
+export function zoomCommand(event: KeyboardEvent): MenuCommand | undefined {
+  const primary = isMac ? event.metaKey : event.ctrlKey;
+  const other = isMac ? event.ctrlKey : event.metaKey;
+  if (!primary || other || event.altKey) return undefined;
+  return zoomKeys[event.key];
+}
 
 const keyNames: Record<string, string> = {
   space: "Space",
@@ -126,6 +146,10 @@ export async function installMacMenu(
       await separator(),
       await item("Toggle Sidebar", "sidebar", shortcuts.sidebar),
       await item("Toggle Outline", "outline", shortcuts.outline),
+      await separator(),
+      await item("Actual Size", "zoomReset", "meta+0"),
+      await item("Zoom In", "zoomIn", "meta+="),
+      await item("Zoom Out", "zoomOut", "meta+-"),
       await separator(),
       await PredefinedMenuItem.new({ item: "Fullscreen" }),
     ],
