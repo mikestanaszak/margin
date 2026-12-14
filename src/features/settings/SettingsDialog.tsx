@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from "react";
 import "./settings.css";
 import { all as highlightLanguages } from "lowlight";
 import type { NoteSummary } from "../../app/types";
+import type { ReadingFont } from "../../app/preferences";
 import { Modal } from "../../components/Modal";
 import type { UpdatePhase } from "../updater/update-controller";
 import { formatShortcut, normalizedKey } from "../../note-utils";
@@ -93,6 +94,8 @@ export function SettingsDialog({
   onTheme,
   editorFont,
   onEditorFont,
+  readingFont,
+  onReadingFont,
   palette,
   onPalette,
   shortcuts,
@@ -113,6 +116,8 @@ export function SettingsDialog({
   onTheme: (theme: "system" | "light" | "dark") => void;
   editorFont: "mono" | "sans";
   onEditorFont: (font: "mono" | "sans") => void;
+  readingFont: ReadingFont;
+  onReadingFont: (font: ReadingFont) => void;
   palette: Palette;
   onPalette: (palette: Palette) => void;
   shortcuts: Shortcuts;
@@ -273,6 +278,19 @@ export function SettingsDialog({
               >
                 <option value="mono">Monospace</option>
                 <option value="sans">Sans-serif</option>
+              </select>
+            </label>
+            <label className="setting-row">
+              Preview font
+              <select
+                value={readingFont}
+                onChange={(event) =>
+                  onReadingFont(event.target.value as ReadingFont)
+                }
+              >
+                <option value="sans">System</option>
+                <option value="rounded">Rounded</option>
+                <option value="serif">Serif</option>
               </select>
             </label>
           </div>

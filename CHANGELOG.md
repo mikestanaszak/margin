@@ -2,6 +2,17 @@
 
 All notable user-facing changes to Margin are documented here.
 
+## 0.11.0 — 2026-12-14
+
+### Added
+
+- Text zoom: Cmd+Plus and Cmd+Minus (Ctrl on Windows and Linux) make the text in the editor and Preview larger or smaller, and Cmd+0 returns to actual size. The View menu on macOS has the same commands, and Margin remembers your zoom level.
+- A Preview font choice in Settings > Appearance: System, Rounded, or Serif.
+
+### Changed
+
+- Preview uses the friendlier system sans-serif font (SF Pro on macOS) by default instead of a serif.
+
 ## 0.10.0 — 2026-12-14
 
 ### Added

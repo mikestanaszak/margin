@@ -26,7 +26,7 @@ import {
 import { useFitSidebarToNames } from "../features/library/useFitSidebarToNames";
 import { isMac } from "../platform";
 import type { Menu } from "@tauri-apps/api/menu";
-import { installMacMenu, type MenuCommand } from "./macMenu";
+import { installMacMenu, type MenuCommand, zoomCommand } from "./macMenu";
 import {
   noteForMarkdownLink,
   noteForWikiTitle,
@@ -123,8 +123,13 @@ import {
 } from "./dialogs";
 import {
   defaultShortcuts,
+  clampTextZoom,
   type EditorFont,
   loadEditorFont,
+  loadReadingFont,
+  loadTextZoom,
+  type ReadingFont,
+  textZoomLimits,
   loadFavorites,
   loadPaneWidth,
   loadShortcuts,
@@ -287,6 +292,8 @@ export function App() {
   );
   const [shortcuts, setShortcuts] = useState<Shortcuts>(loadShortcuts);
   const [editorFont, setEditorFont] = useState<EditorFont>(loadEditorFont);
+  const [readingFont, setReadingFont] = useState<ReadingFont>(loadReadingFont);
+  const [textZoom, setTextZoom] = useState(loadTextZoom);
   const [quickImportDefaultPath, setQuickImportDefaultPath] = useState(
     () => localStorage.getItem(storageKeys.quickImportDefault) || "",
   );
@@ -488,6 +495,14 @@ export function App() {
     document.documentElement.dataset.editorFont = editorFont;
   }, [editorFont]);
   usePersistedPreference(storageKeys.editorFont, editorFont);
+  useEffect(() => {
+    document.documentElement.dataset.readingFont = readingFont;
+  }, [readingFont]);
+  usePersistedPreference(storageKeys.readingFont, readingFont);
+  useEffect(() => {
+    document.documentElement.style.setProperty("--text-zoom", String(textZoom));
+  }, [textZoom]);
+  usePersistedPreference(storageKeys.textZoom, textZoom);
   usePersistedPreference(storageKeys.favorites, favorites);
   usePersistedPreference(storageKeys.shortcuts, shortcuts);
   usePersistedPreference(
@@ -799,6 +814,9 @@ export function App() {
     else if (command === "changeLibrary") void selectLibrary();
     else if (command === "history") setHistoryOpen(isManagedNote);
     else if (command === "emptyTrash") void emptyTrash();
+    else if (command === "zoomIn") setTextZoom((zoom) => clampTextZoom(zoom + textZoomLimits.step));
+    else if (command === "zoomOut") setTextZoom((zoom) => clampTextZoom(zoom - textZoomLimits.step));
+    else if (command === "zoomReset") setTextZoom(1);
     return true;
   };
   const runMenuCommand = useRef(runCommand);
@@ -832,9 +850,10 @@ export function App() {
         setOutlineOpen(false);
         return;
       }
-      const command = (Object.keys(shortcuts) as (keyof Shortcuts)[]).find(
-        (id) => matchesShortcut(event, shortcuts[id]),
-      );
+      const command =
+        (Object.keys(shortcuts) as (keyof Shortcuts)[]).find((id) =>
+          matchesShortcut(event, shortcuts[id]),
+        ) ?? zoomCommand(event);
       if (command && runCommand(command)) event.preventDefault();
     };
     window.addEventListener("keydown", onKeyDown);
@@ -1903,6 +1922,8 @@ export function App() {
           onTheme={setTheme}
           editorFont={editorFont}
           onEditorFont={setEditorFont}
+          readingFont={readingFont}
+          onReadingFont={setReadingFont}
           palette={palette}
           onPalette={setPalette}
           shortcuts={shortcuts}

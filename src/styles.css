@@ -1,10 +1,19 @@
 :root {
-  /* System faces on macOS (SF Pro, New York, SF Mono), common fallbacks elsewhere. */
+  /* System faces on macOS (SF Pro, SF Pro Rounded, New York, SF Mono), common fallbacks elsewhere. */
   --ui-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", system-ui, sans-serif;
-  --reading-font: ui-serif, "New York", "Iowan Old Style", Charter, Georgia, serif;
+  --reading-font: var(--ui-font);
   --mono-font: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   --editor-font: var(--mono-font);
   --editor-font-size: 14px;
+  --text-zoom: 1;
+}
+
+:root[data-reading-font="rounded"] {
+  --reading-font: ui-rounded, "SF Pro Rounded", Nunito, var(--ui-font);
+}
+
+:root[data-reading-font="serif"] {
+  --reading-font: ui-serif, "New York", "Iowan Old Style", Charter, Georgia, serif;
 }
 
 :root[data-editor-font="sans"] {

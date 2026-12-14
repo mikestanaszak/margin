@@ -301,7 +301,7 @@ const editorTheme = EditorView.theme({
     // Chosen in Settings; code always stays monospace.
     fontFamily: "var(--editor-font)",
     lineHeight: "1.7",
-    fontSize: "var(--editor-font-size)",
+    fontSize: "calc(var(--editor-font-size) * var(--text-zoom))",
   },
   ".cm-content": {
     minHeight: "100%",
