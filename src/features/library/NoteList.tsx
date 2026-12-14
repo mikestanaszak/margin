@@ -14,6 +14,8 @@ type NoteListProps = {
   activePath: string | null;
   librarySelected: boolean;
   emptyMessage?: string;
+  /** A control shown at the end of the heading, such as Empty Trash. */
+  action?: React.ReactNode;
   renderNote: (note: NoteSummary) => React.ReactNode;
 };
 
@@ -24,6 +26,7 @@ export function NoteList({
   activePath,
   librarySelected,
   emptyMessage = "No notes here yet.",
+  action,
   renderNote,
 }: NoteListProps) {
   return (
@@ -31,6 +34,7 @@ export function NoteList({
       <div className="section-heading">
         <p className="section-label">{title}</p>
         <small>{notes.length}</small>
+        {action}
       </div>
       {shouldVirtualizeNoteList(notes.length) ? (
         <VirtualNoteList

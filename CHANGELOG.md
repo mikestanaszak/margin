@@ -2,6 +2,22 @@
 
 All notable user-facing changes to Margin are documented here.
 
+## 0.10.0 — 2026-12-14
+
+### Added
+
+- Empty Trash: an Empty button in the Trash list, and Empty Trash… in the File menu on macOS, permanently delete everything in the Trash after you confirm.
+
+### Changed
+
+- Settings looks like a Mac preferences window: a centered pane toolbar, grouped rows with the control on the right, Mac-style push buttons, and a shortened library path (the full path shows on hover), in light and dark.
+- The sidebar widens on its own to fit long folder and note names.
+
+### Fixed
+
+- Long note names in the sidebar tree no longer push folder counts out of view; names that still don't fit end in "…".
+- The window can be dragged from anywhere in its top bar, including over the note title and when no note is open.
+
 ## 0.9.0 — 2026-12-13
 
 ### Added

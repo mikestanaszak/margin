@@ -23,6 +23,7 @@ import {
   type EditorLink,
   type MarkdownEditorHandle,
 } from "../MarkdownEditor";
+import { useFitSidebarToNames } from "../features/library/useFitSidebarToNames";
 import { isMac } from "../platform";
 import type { Menu } from "@tauri-apps/api/menu";
 import { installMacMenu, type MenuCommand } from "./macMenu";
@@ -797,6 +798,7 @@ export function App() {
     else if (command === "settings") setSettingsOpen(true);
     else if (command === "changeLibrary") void selectLibrary();
     else if (command === "history") setHistoryOpen(isManagedNote);
+    else if (command === "emptyTrash") void emptyTrash();
     return true;
   };
   const runMenuCommand = useRef(runCommand);
@@ -1107,6 +1109,25 @@ export function App() {
       setStatus("Note permanently deleted");
     } catch (error) {
       setStatus(`Could not permanently delete note: ${String(error)}`);
+    }
+  };
+  const emptyTrash = async () => {
+    if (!library || !trashNotes.length) return;
+    const count = trashNotes.length;
+    if (
+      !confirm(
+        `Permanently delete ${count === 1 ? "the note" : `all ${count} notes`} in the Trash? This cannot be undone.`,
+      )
+    )
+      return;
+    try {
+      await native.emptyTrash(library);
+      if (trashNotes.some((item) => item.path === activePath))
+        setActivePath(null);
+      await refresh();
+      setStatus("Trash emptied");
+    } catch (error) {
+      setStatus(`Could not empty the trash: ${String(error)}`);
     }
   };
   const saveQuickCapture = async (text: string) => {
@@ -1471,6 +1492,15 @@ export function App() {
     clamp(width, min, Math.max(min, Math.min(max, window.innerWidth - reserved)));
   const resizeLibraryPane = (width: number) =>
     setLibraryPaneWidth(paneWidth(width, 200, 420, 420));
+  useFitSidebarToNames(libraryPaneWidth, resizeLibraryPane, [
+    notes,
+    folders,
+    collapsedFolders,
+    filter,
+    query,
+    trashNotes,
+    sidebarHidden,
+  ]);
   const resizeOutlinePane = (width: number) =>
     setOutlinePaneWidth(
       paneWidth(width, 220, 520, libraryPaneWidth + 360),
@@ -1570,6 +1600,19 @@ export function App() {
                     : "No matching notes"
                   : "No notes here yet.")
               }
+              action={
+                filter.type === "trash" &&
+                !query.trim() && (
+                  <button
+                    type="button"
+                    className="section-action"
+                    disabled={!trashNotes.length}
+                    onClick={() => void emptyTrash()}
+                  >
+                    Empty
+                  </button>
+                )
+              }
               renderNote={renderNote}
             />
           )
@@ -1596,7 +1639,7 @@ export function App() {
       <section className="workspace">
         {note ? (
           <>
-            <header className="workspace-header" data-tauri-drag-region>
+            <header className="workspace-header" data-tauri-drag-region="deep">
               <div className="title-stack">
                 <h1 className="note-title">{note.title}</h1>
                 <div className="note-file">
@@ -1718,6 +1761,9 @@ export function App() {
             )}
           </>
         ) : (
+          <>
+            {/* Keeps the toolbar strip, so the window still drags from the top. */}
+            <header className="workspace-header" data-tauri-drag-region="deep" />
           <div className="welcome">
             <div className="welcome-icon">✦</div>
             <h1>
@@ -1737,6 +1783,7 @@ export function App() {
               {library ? "New note" : "Choose notes folder"}
             </button>
           </div>
+          </>
         )}
       </section>
       {quickOpen && (

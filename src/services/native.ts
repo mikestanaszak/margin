@@ -80,6 +80,8 @@ export const native = {
     invoke<NoteDocument>("restore_note_from_trash", { path, libraryPath }),
   deleteNotePermanently: (path: string, libraryPath: string) =>
     invoke<void>("delete_note_permanently", { path, libraryPath }),
+  emptyTrash: (libraryPath: string) =>
+    invoke<void>("empty_trash", { libraryPath }),
   appendQuickNote: (
     libraryPath: string,
     text: string,

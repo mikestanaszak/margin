@@ -7,11 +7,11 @@
 - Local Markdown libraries: recursive indexing, external-file refresh, and normal UTF-8 `.md` files.
 - Tags are read from YAML front matter, normalized by trimming duplicates case-insensitively, shown as read-only labels on note cards and in Quick Open, and included in ranked search. Tag editing and tag filtering are not included.
 - First H1 is the note title; filenames stay aligned with titles. When a title rename changes a filename, Margin repairs only unambiguous internal relative Markdown links and leaves external URLs, anchors, absolute paths, and unresolved links untouched. A title rename also rewrites `[[Old title]]` wiki links (keeping labels) when the old title named exactly one note.
-- Notes can be created, duplicated, renamed, moved, trashed, restored, permanently deleted, and revealed in Finder or File Explorer.
+- Notes can be created, duplicated, renamed, moved, trashed, restored, permanently deleted (one at a time, or all at once with Empty Trash), and revealed in Finder or File Explorer.
 - Version history keeps earlier copies of each managed note in the app-data folder (never in the library): at most one copy per ten minutes of saving, identical copies skipped, 50 per note, following the note through renames. Version History… in the note menu (and File menu on macOS) previews and restores a copy; the replaced content is kept first.
 - Folders can be created, nested, renamed by double-clicking their name, and moved to Trash. The inline plus button adds a subfolder.
 - Selecting a parent folder groups notes by nested folders instead of flattening them.
-- Favorites, All notes, Trash, folder counts, folder collapse state, and resizable navigation panes.
+- Favorites, All notes, Trash, folder counts, folder collapse state, and resizable navigation panes. The sidebar widens on its own (up to its maximum) when a folder or note name would be cut off.
 - Search replaces the sidebar tree with matching notes while Quick Open searches the whole library. Both use the same native ranking: exact and prefix title matches lead filename/path, tag, and body matches, and an empty Quick Open shows recently updated notes.
 - Library scans keep healthy notes available and show a concise warning count when a directory entry, note, UTF-8 document, or front matter cannot be interpreted safely.
 

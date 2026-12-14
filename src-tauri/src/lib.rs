@@ -16,9 +16,9 @@ use capture::{append_quick_note, import_daily_note, import_daily_note_to_new_not
 use history::{list_note_versions, read_note_version, snapshot_note};
 use library::{find_backlinks, load_library_snapshot, search_library, LibraryIndex};
 use notes::{
-    create_folder, create_note, delete_note_permanently, duplicate_note, import_markdown_file,
-    move_folder_to_trash, move_note_to_folder, move_note_to_trash, read_note, rename_folder,
-    restore_note_from_trash, reveal_note_in_file_manager, save_note,
+    create_folder, create_note, delete_note_permanently, duplicate_note, empty_trash,
+    import_markdown_file, move_folder_to_trash, move_note_to_folder, move_note_to_trash, read_note,
+    rename_folder, restore_note_from_trash, reveal_note_in_file_manager, save_note,
 };
 use windows::{
     complete_quit_request, configure_quick_capture_shortcut, default_capture_shortcut,
@@ -68,6 +68,7 @@ pub fn run() {
             move_folder_to_trash,
             restore_note_from_trash,
             delete_note_permanently,
+            empty_trash,
             append_quick_note,
             import_daily_note,
             import_daily_note_to_new_note,

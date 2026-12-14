@@ -119,15 +119,18 @@
 }
 
 /* Dark themes: accent fills are light, so their labels flip to the page tone. */
-:root[data-theme="dark"] { --on-accent: var(--bg); --code-keyword: #ff7b72; --code-string: #a5d6a7; --code-number: #f2c572; --code-title: #7dcfff; --code-variable: #d2a8ff; --code-type: #79c0ff; --code-comment: #8b9b90; }
+:root[data-theme="dark"] { --raised: color-mix(in srgb, var(--text) 14%, var(--surface)); --group: var(--surface-soft); --on-accent: var(--bg); --code-keyword: #ff7b72; --code-string: #a5d6a7; --code-number: #f2c572; --code-title: #7dcfff; --code-variable: #d2a8ff; --code-type: #79c0ff; --code-comment: #8b9b90; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]), :root[data-theme="system"] { --on-accent: var(--bg); --code-keyword: #ff7b72; --code-string: #a5d6a7; --code-number: #f2c572; --code-title: #7dcfff; --code-variable: #d2a8ff; --code-type: #79c0ff; --code-comment: #8b9b90; }
+  :root:not([data-theme]), :root[data-theme="system"] { --raised: color-mix(in srgb, var(--text) 14%, var(--surface)); --group: var(--surface-soft); --on-accent: var(--bg); --code-keyword: #ff7b72; --code-string: #a5d6a7; --code-number: #f2c572; --code-title: #7dcfff; --code-variable: #d2a8ff; --code-type: #79c0ff; --code-comment: #8b9b90; }
 }
 
 /* Roles every palette derives the same way. */
 :root {
   --selection: color-mix(in srgb, var(--text) 9%, transparent);
   --control: var(--surface);
+  /* Push buttons and grouped form boxes: white in light, lifted in dark. */
+  --raised: var(--surface);
+  --group: var(--surface);
   --control-edge: color-mix(in srgb, var(--text) 14%, transparent);
   --control-shadow: 0 0 0 0.5px var(--control-edge), 0 1px 3px rgb(0 0 0 / 8%);
   --sidebar-fill: var(--sidebar);
