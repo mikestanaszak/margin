@@ -2,6 +2,16 @@
 
 All notable user-facing changes to Margin are documented here.
 
+## Unreleased
+
+### Fixed
+
+- Two notes with the same title in one folder no longer make the second note's file switch names on every save.
+- Editing a note that has no `# ` heading keeps its filename instead of renaming the file to `Untitled.md`.
+- When a save keeps failing, the pop-up now shows the draft and lets you copy or discard it, so you are no longer stuck unable to dismiss it or quit.
+- Retitling a note now repairs links written as `Old%20title.md` or `<Old title.md>`, and writes repaired links in a form that still works when the new filename has spaces.
+- An image pasted or dropped right after typing is no longer deleted by an autosave that ran while it was being imported.
+
 ## 0.11.0 — 2026-12-14
 
 ### Added

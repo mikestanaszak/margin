@@ -63,14 +63,17 @@ export function fencedCodeLines(lines: readonly string[]): boolean[] {
   return scanFences(lines).map((kind) => kind !== null);
 }
 
-/** Mirrors the native rule: the first `# ` line outside code is the title. */
-export function titleFromBody(body: string) {
+/**
+ * Mirrors the native rule: the first `# ` line outside code is the title, and
+ * a note without one is titled by its filename.
+ */
+export function titleFromBody(body: string, fallback: string) {
   const lines = body.split("\n");
   const fenced = fencedCodeLines(lines);
   const index = lines.findIndex(
     (line, lineIndex) => !fenced[lineIndex] && line.startsWith("# "),
   );
-  return (index >= 0 && lines[index].slice(2).trim()) || "Untitled";
+  return (index >= 0 && lines[index].slice(2).trim()) || fallback;
 }
 
 /** Decodes a URL component, keeping malformed escapes literal. */
@@ -83,7 +86,7 @@ export function safeDecodeURIComponent(value: string) {
 }
 
 export function fileStem(path: string) {
-  return path.split(/[\\/]/).pop()?.replace(/\.md$/i, "") || "Untitled";
+  return path.split(/[\\/]/).pop()?.replace(/\.(md|markdown)$/i, "") || "Untitled";
 }
 
 export function clamp(value: number, minimum: number, maximum: number) {
