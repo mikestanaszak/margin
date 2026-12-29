@@ -325,9 +325,11 @@ export function App() {
     queueKeyForPath,
     rememberLatestDraft,
     retireOwnedDraft,
+    savedStateFor,
     draftIsUnsaved,
     enqueueSave,
     enqueueSaveRef,
+    runInSaveQueue,
   } = useSaveQueue({
     note,
     conflict,
@@ -968,7 +970,7 @@ export function App() {
       applyEdit(current.path, (draft) => ({
         ...draft,
         body,
-        title: titleFromBody(body),
+        title: titleFromBody(body, fileStem(draft.path)),
       }));
       setStatus(
         `Restored the version from ${new Date(saved).toLocaleString()}`,
@@ -1275,7 +1277,9 @@ export function App() {
   );
   /**
    * Copies an image into the active note's companion folder once any pending
-   * save (which may rename the note) has settled, then inserts its link.
+   * save (which may rename the note) has settled, then inserts its link. The
+   * note's saves wait meanwhile: one that ran between the copy and the link
+   * would delete the new image as unreferenced.
    */
   const importImage = useCallback(
     async (
@@ -1295,22 +1299,20 @@ export function App() {
       };
       const before = activeManagedNote();
       if (!before) return;
-      try {
-        await (
-          saveQueues.current.get(queueKeyForPath(before.notePath)) ??
-          Promise.resolve()
-        ).catch(() => undefined);
-        const target = activeManagedNote();
-        if (!target) return;
-        insertImportedImage(
-          target.notePath,
-          await copyImage(target.notePath, target.libraryPath),
-        );
-      } catch (error) {
-        setStatus(`Could not import image: ${String(error)}`);
-      }
+      await runInSaveQueue(before.notePath, async () => {
+        try {
+          const target = activeManagedNote();
+          if (!target) return;
+          insertImportedImage(
+            target.notePath,
+            await copyImage(target.notePath, target.libraryPath),
+          );
+        } catch (error) {
+          setStatus(`Could not import image: ${String(error)}`);
+        }
+      });
     },
-    [insertImportedImage, queueKeyForPath],
+    [insertImportedImage, runInSaveQueue],
   );
   const importImageFile = useCallback(
     (file: File) => {
@@ -1376,7 +1378,7 @@ export function App() {
         applyEdit(note.path, (current) => ({
           ...current,
           body,
-          title: titleFromBody(body),
+          title: titleFromBody(body, fileStem(current.path)),
         }));
       }}
       onBlur={() => {
@@ -1444,6 +1446,30 @@ export function App() {
     note && hasUnsavedChanges(note, baseline.current),
   );
   const failedSaveRecovery = failedSaveRecoveries.values().next().value;
+  /** Gives up a draft that cannot be saved and shows what is on disk. */
+  const discardFailedSave = async (draft: NoteDocument) => {
+    const queueKey = queueKeyForPath(draft.path);
+    const path = savedStateFor(draft).path;
+    const ownedDraft = latestSaveDrafts.current.get(queueKey);
+    setFailedSaveRecovery(queueKey, null);
+    if (ownedDraft) retireOwnedDraft(queueKey, ownedDraft);
+    if (activePathRef.current !== path && activePathRef.current !== draft.path)
+      return;
+    try {
+      const disk = await native.readNote(path);
+      if (activePathRef.current !== path && activePathRef.current !== draft.path)
+        return;
+      baseline.current = disk;
+      noteBaselines.current.set(disk.path, disk);
+      dispatchNoteSession({ type: "loadSucceeded", note: disk });
+      setStatus("Discarded the unsaved draft");
+    } catch {
+      // The file is gone, so there is nothing left to show for this note.
+      noteBaselines.current.delete(path);
+      setActivePath(null);
+      setStatus("Discarded the unsaved draft; the note is no longer on disk");
+    }
+  };
   const openNote = useCallback(
     (selected: NoteSummary) => openNotePath(selected.path),
     [openNotePath],
@@ -2003,6 +2029,8 @@ export function App() {
         <FailedSaveDialog
           title={failedSaveRecovery.draft.title}
           message={failedSaveRecovery.message}
+          draft={failedSaveRecovery.draft.body}
+          onDiscard={() => void discardFailedSave(failedSaveRecovery.draft)}
           onRetry={() =>
             void enqueueSave(
               failedSaveRecovery.draft,

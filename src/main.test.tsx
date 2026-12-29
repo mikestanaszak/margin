@@ -3010,6 +3010,81 @@ describe("save-aware quit", () => {
     }
   });
 
+  it("discards a draft that cannot be saved so quitting is not blocked", async () => {
+    invoke.mockImplementation(
+      ((command: string, args?: unknown) => {
+        const payload = args as { path?: string } | undefined;
+        if (command === "load_selected_library")
+          return Promise.resolve("C:/Notes");
+        if (command === "load_library_snapshot")
+          return Promise.resolve({
+            notes: [notes[0]],
+            folders: ["Work"],
+            trash: [],
+            warnings: [],
+          });
+        if (command === "read_note")
+          return Promise.resolve(documents.get(payload?.path || ""));
+        if (command === "save_note")
+          return Promise.resolve({ status: "error", message: "disk full" });
+        if (
+          command === "take_opened_markdown_files" ||
+          command === "find_backlinks"
+        )
+          return Promise.resolve([]);
+        return Promise.resolve(undefined);
+      }) as never,
+    );
+    const confirmDiscard = vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    try {
+      render(<App />);
+      const projectButton = (await screen.findAllByRole("button", {
+        name: /Project Alpha/,
+      })).find((button) => button.classList.contains("nr-note-main"));
+      fireEvent.click(projectButton!);
+      fireEvent.click((await screen.findAllByRole("checkbox"))[0]);
+      fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+      await screen.findByText("Project Alpha could not be saved: disk full");
+      expect(screen.getByLabelText("Unsaved draft")).toHaveTextContent(
+        "[x] Task",
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Discard draft" }));
+      await waitFor(() =>
+        expect(
+          screen.queryByText("Project Alpha could not be saved: disk full"),
+        ).not.toBeInTheDocument(),
+      );
+      await waitFor(() =>
+        expect(
+          invoke.mock.calls
+            .filter(([command]) => command === "set_dirty_state")
+            .slice(-1)[0],
+        ).toEqual(["set_dirty_state", { dirty: false }]),
+      );
+      expect(screen.getAllByRole("checkbox")[0]).not.toBeChecked();
+
+      act(() => {
+        eventHandlers.get("margin://request-quit")?.({
+          payload: { requestId: 91 },
+        });
+      });
+      await waitFor(() =>
+        expect(invoke).toHaveBeenCalledWith("complete_quit_request", {
+          requestId: 91,
+          saved: true,
+        }),
+      );
+      expect(
+        invoke.mock.calls.filter(([command]) => command === "save_note"),
+      ).toHaveLength(1);
+    } finally {
+      confirmDiscard.mockRestore();
+      restoreDefaultInvoke();
+    }
+  });
+
   it("ignores stale and duplicate quit request ids", async () => {
     try {
       invoke.mockClear();

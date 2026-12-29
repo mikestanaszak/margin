@@ -598,24 +598,61 @@ export function ConflictDialog({
   );
 }
 
-/** Shown when an autosave failed; the draft stays until a retry succeeds. */
+/**
+ * Shown when an autosave failed. The draft stays until a retry succeeds or
+ * the user discards it, so a save that can never succeed is not a dead end.
+ */
 export function FailedSaveDialog({
   title,
   message,
+  draft,
   onRetry,
+  onDiscard,
 }: {
   title: string;
   message: string;
+  draft: string;
   onRetry: () => void;
+  onDiscard: () => void;
 }) {
+  const [copied, setCopied] = useState(false);
   return (
     <Modal className="conflict" label={`Unsaved draft for ${title}`}>
       <h2>Unsaved draft needs attention</h2>
       <p>
         {title} could not be saved: {message}
       </p>
-      <p>Margin is keeping this draft available until saving succeeds.</p>
+      <p>
+        Margin is keeping this draft until saving succeeds. If it cannot be
+        saved, copy the draft somewhere safe before discarding it.
+      </p>
+      <details>
+        <summary>Show draft</summary>
+        <div className="compare">
+          <pre aria-label="Unsaved draft">{draft}</pre>
+        </div>
+      </details>
       <div>
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm(`Discard the unsaved draft of ${title}?`))
+              onDiscard();
+          }}
+        >
+          Discard draft
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            void navigator.clipboard.writeText(draft).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            )
+          }
+        >
+          {copied ? "Copied" : "Copy draft"}
+        </button>
         <button
           className="primary"
           type="button"

@@ -18,16 +18,16 @@ import { extractOutlineItems } from "./features/preview/Outline";
 
 describe("note identity and navigation helpers", () => {
   it("uses the first level-one heading as the title", () => {
-    expect(titleFromBody("intro\n# Canonical title\n# Later title")).toBe("Canonical title");
-    expect(titleFromBody("## Not a title")).toBe("Untitled");
+    expect(titleFromBody("intro\n# Canonical title\n# Later title", "File")).toBe("Canonical title");
+    expect(titleFromBody("## Not a title", "File")).toBe("File");
     expect(fileStem("C:\\Notes\\Café.md")).toBe("Café");
     expect(fileStem("/notes/README.MD")).toBe("README");
   });
 
   it("ignores headings inside fenced code and bare hash lines", () => {
-    expect(titleFromBody("```bash\n# install\n```\n# Real title")).toBe("Real title");
-    expect(titleFromBody("~~~~\n# code\n~~~\n# still code\n~~~~")).toBe("Untitled");
-    expect(titleFromBody("#\n\nBody text")).toBe("Untitled");
+    expect(titleFromBody("```bash\n# install\n```\n# Real title", "File")).toBe("Real title");
+    expect(titleFromBody("~~~~\n# code\n~~~\n# still code\n~~~~", "File")).toBe("File");
+    expect(titleFromBody("#\n\nBody text", "File")).toBe("File");
   });
 
   it("detects every persisted field that can be dirty", () => {

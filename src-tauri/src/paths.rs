@@ -244,9 +244,28 @@ fn path_for_title_with_case_behavior(
         // volume can contain both spellings, so an existing destination must
         // first resolve to the same filesystem entry.
         Ok(destination)
+    } else if destination.exists() && has_numbered_stem(source, &stem) {
+        // Another note owns `<title>.md` and this one already holds a numbered
+        // name for the same title. Asking for a fresh unique path would skip
+        // the note's own file and rename it on every save.
+        Ok(source.to_path_buf())
     } else {
         Ok(unique_path(parent, &stem))
     }
+}
+
+/// Whether `path` is named `<stem>-<number>.md`, as `unique_path` names a
+/// note whose title is already taken.
+fn has_numbered_stem(path: &Path, stem: &str) -> bool {
+    path.extension().is_some_and(|extension| extension == "md")
+        && path
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .and_then(|value| value.strip_prefix(stem))
+            .and_then(|suffix| suffix.strip_prefix('-'))
+            .is_some_and(|number| {
+                !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+            })
 }
 
 pub(crate) fn path_for_title(source: &Path, title: &str) -> Result<PathBuf, String> {

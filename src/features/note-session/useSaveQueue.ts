@@ -279,6 +279,19 @@ export function useSaveQueue({
       return false;
     }
   };
+  const trackQueue = useCallback(
+    (queueKey: string, queued: Promise<boolean>) => {
+      setPendingSaveCount((count) => count + 1);
+      saveQueues.current.set(queueKey, queued);
+      void queued.finally(() => {
+        if (saveQueues.current.get(queueKey) === queued)
+          saveQueues.current.delete(queueKey);
+        setPendingSaveCount((count) => Math.max(0, count - 1));
+      });
+      return queued;
+    },
+    [],
+  );
   const enqueueSave = (
     draft: NoteDocument,
     saveLibrary = libraryRef.current,
@@ -310,16 +323,31 @@ export function useSaveQueue({
           nextDraft = { ...latestDraft, tags: [...latestDraft.tags] };
         }
       });
-    setPendingSaveCount((count) => count + 1);
-    saveQueues.current.set(queueKey, queued);
-    void queued.finally(() => {
-      if (saveQueues.current.get(queueKey) === queued)
-        saveQueues.current.delete(queueKey);
-      setPendingSaveCount((count) => Math.max(0, count - 1));
-    });
-    return queued;
+    return trackQueue(queueKey, queued);
   };
   enqueueSaveRef.current = enqueueSave;
+  /**
+   * Runs `work` in a note's save queue: no save of that note starts until it
+   * settles, and the saves behind it carry whatever edits it made. `work`
+   * must handle its own errors.
+   */
+  const runInSaveQueue = useCallback(
+    (path: string, work: () => Promise<void>) => {
+      const queueKey = queueKeyForPath(path);
+      const previous =
+        saveQueues.current.get(queueKey) ?? Promise.resolve(true);
+      return trackQueue(
+        queueKey,
+        previous
+          .catch(() => false)
+          .then(async (previousSaved) => {
+            await work();
+            return previousSaved;
+          }),
+      );
+    },
+    [queueKeyForPath, trackQueue],
+  );
   useEffect(() => {
     if (!note) return;
     const queueKey = queueKeyForPath(note.path);
@@ -468,5 +496,6 @@ export function useSaveQueue({
     draftIsUnsaved,
     enqueueSave,
     enqueueSaveRef,
+    runInSaveQueue,
   };
 }

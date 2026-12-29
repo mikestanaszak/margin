@@ -693,6 +693,7 @@ fn decode_percent_encoded_path_once(target: &str) -> Option<String> {
 /// Percent escapes are decoded once, and a path that climbs above the library
 /// root is rejected instead of being lexically folded back into the library.
 pub(crate) fn resolve_relative_markdown_target(source_id: &str, target: &str) -> Option<String> {
+    let target = link_destination(target);
     if !has_safe_relative_markdown_syntax(target) {
         return None;
     }
@@ -776,6 +777,30 @@ fn is_rewritable_relative_markdown_target(target: &str) -> bool {
     has_safe_relative_markdown_syntax(target) && is_markdown_path(Path::new(target))
 }
 
+/// A link destination without the `<...>` that lets it contain spaces.
+fn link_destination(target: &str) -> &str {
+    target
+        .strip_prefix('<')
+        .and_then(|inner| inner.strip_suffix('>'))
+        .unwrap_or(target)
+}
+
+/// Escapes the characters that would end a link destination or change its
+/// meaning, so a filename with spaces or parentheses stays a working link.
+fn encode_link_destination(path: &str) -> String {
+    let mut encoded = String::with_capacity(path.len());
+    for character in path.chars() {
+        if character.is_ascii_control()
+            || matches!(character, ' ' | '(' | ')' | '<' | '>' | '%' | '#' | '?')
+        {
+            encoded.push_str(&format!("%{:02X}", character as u32));
+        } else {
+            encoded.push(character);
+        }
+    }
+    encoded
+}
+
 fn rewrite_markdown_links(body: &str, source: &Path, old_path: &Path, new_path: &Path) -> String {
     let source_parent = match source.parent() {
         Some(parent) => parent,
@@ -789,11 +814,18 @@ fn rewrite_markdown_links(body: &str, source: &Path, old_path: &Path, new_path: 
         let LinkTarget::Markdown(target) = link.target else {
             continue;
         };
-        let resolved = normalize_relative_path(&source_parent.join(&target));
-        if is_rewritable_relative_markdown_target(&target) && resolved == old_path {
+        let destination = link_destination(&target);
+        if !has_safe_relative_markdown_syntax(destination) {
+            continue;
+        }
+        let Some(decoded) = decode_percent_encoded_path_once(destination) else {
+            continue;
+        };
+        let resolved = normalize_relative_path(&source_parent.join(&decoded));
+        if is_markdown_path(Path::new(&decoded)) && resolved == old_path {
             if let Some(replacement) = relative_markdown_path(source, new_path) {
                 output.push_str(&body[cursor..link.target_start]);
-                output.push_str(&replacement);
+                output.push_str(&encode_link_destination(&replacement));
                 cursor = link.target_end;
             }
         }
@@ -1301,7 +1333,17 @@ fn save_note_checked(
         ));
     }
     let created = note.created.or_else(|| Some(now_rfc3339()));
-    let title = title_from_body(&note.body, "Untitled");
+    // A note without a heading takes its title from its filename, as it does
+    // when read, so saving it must not rename the file.
+    let heading = title_from_body(&note.body, "");
+    let title = if heading.is_empty() {
+        path.file_stem()
+            .and_then(|stem| stem.to_str())
+            .unwrap_or("Untitled")
+            .to_string()
+    } else {
+        heading.clone()
+    };
     let front = FrontMatter {
         title: Some(title.clone()),
         tags: {
@@ -1315,7 +1357,11 @@ fn save_note_checked(
         created,
         updated: Some(now_rfc3339()),
     };
-    let destination = path_for_title(&path, &title).map_err(SaveNoteFailure::Error)?;
+    let destination = if heading.is_empty() {
+        path.clone()
+    } else {
+        path_for_title(&path, &title).map_err(SaveNoteFailure::Error)?
+    };
     let body = if destination != path {
         rewrite_note_asset_references(&note.body, &path, &destination)
     } else {
@@ -1853,6 +1899,12 @@ mod tests {
             let collision = save_note_document(same_title)?;
             assert!(collision.path.ends_with("Project plan-1.md"));
 
+            let mut resaved = read_note_file(Path::new(&collision.path))?;
+            resaved.body = "# Project plan\n\nSecond save\n".into();
+            let resaved = save_note_document(resaved)?;
+            assert!(resaved.path.ends_with("Project plan-1.md"));
+            assert!(!library.join("Project plan-2.md").exists());
+
             let duplicate = duplicate_note(saved.path.clone(), library_path.clone())?;
             assert_eq!(duplicate.title, "Project plan copy");
             assert!(duplicate.path.ends_with("Project plan copy.md"));
@@ -2078,6 +2130,26 @@ mod tests {
     }
 
     #[test]
+    fn saving_a_note_without_a_heading_keeps_its_filename() {
+        let library = temporary_library();
+        fs::create_dir_all(&library).unwrap();
+        let path = library.join("meeting-2024-03.md");
+        let result = (|| -> Result<(), String> {
+            fs::write(&path, "Agenda and notes\n").map_err(|error| error.to_string())?;
+            let mut note = read_note_file(&path)?;
+            assert_eq!(note.title, "meeting-2024-03");
+            note.body = "Agenda and notes, edited\n".into();
+            let saved = save_note_document(note)?;
+            assert_eq!(saved.title, "meeting-2024-03");
+            assert_eq!(Path::new(&saved.path), path);
+            assert!(!library.join("Untitled.md").exists());
+            Ok(())
+        })();
+        fs::remove_dir_all(&library).ok();
+        result.unwrap();
+    }
+
+    #[test]
     fn filename_renames_repair_only_unambiguous_relative_markdown_links() {
         let library = temporary_library();
         fs::create_dir_all(library.join("Projects")).unwrap();
@@ -2091,7 +2163,7 @@ mod tests {
                 "---\ntags: [project]\n---\n\n# Old title\n\n[self](Old title.md)\n",
             )
             .map_err(|error| error.to_string())?;
-            let links_source = "---\r\nlink: ../Projects/Old title.md\r\n---\r\n\r\n# Links\r\n\r\n[relative](../Projects/Old title.md)\r\n[external](https://example.com/Old title.md)\r\n[anchor](../Projects/Old title.md#part)\r\n[absolute](/Projects/Old title.md)\r\n[missing](../Projects/Missing.md)\r\n](../Projects/Old title.md)\r\n`[code](../Projects/Old title.md)`\r\n";
+            let links_source = "---\r\nlink: ../Projects/Old title.md\r\n---\r\n\r\n# Links\r\n\r\n[relative](../Projects/Old title.md)\r\n[encoded](../Projects/Old%20title.md)\r\n[angle](<../Projects/Old title.md>)\r\n[external](https://example.com/Old title.md)\r\n[anchor](../Projects/Old title.md#part)\r\n[absolute](/Projects/Old title.md)\r\n[missing](../Projects/Missing.md)\r\n](../Projects/Old title.md)\r\n`[code](../Projects/Old title.md)`\r\n";
             fs::write(&links_path, links_source).map_err(|error| error.to_string())?;
 
             let canonical_old_path =
@@ -2107,10 +2179,12 @@ mod tests {
             assert!(!old_path.exists());
 
             let renamed = fs::read_to_string(&saved.path).map_err(|error| error.to_string())?;
-            assert!(renamed.contains("[self](New title.md)"));
+            assert!(renamed.contains("[self](New%20title.md)"));
             let links = fs::read_to_string(&links_path).map_err(|error| error.to_string())?;
             assert!(links.starts_with("---\r\nlink: ../Projects/Old title.md\r\n---\r\n\r\n"));
-            assert!(links.contains("[relative](../Projects/New title.md)"));
+            assert!(links.contains("[relative](../Projects/New%20title.md)"));
+            assert!(links.contains("[encoded](../Projects/New%20title.md)"));
+            assert!(links.contains("[angle](../Projects/New%20title.md)"));
             assert!(links.contains("[external](https://example.com/Old title.md)"));
             assert!(links.contains("[anchor](../Projects/Old title.md#part)"));
             assert!(links.contains("[absolute](/Projects/Old title.md)"));
@@ -2220,9 +2294,9 @@ mod tests {
             assert!(!old_path.exists());
 
             let renamed = fs::read_to_string(&saved.path).map_err(|error| error.to_string())?;
-            assert!(renamed.contains("[self](New title.md)"));
+            assert!(renamed.contains("[self](New%20title.md)"));
             let links = fs::read_to_string(&links_path).map_err(|error| error.to_string())?;
-            assert!(links.contains("[relative](../Projects/New title.md)"));
+            assert!(links.contains("[relative](../Projects/New%20title.md)"));
             Ok(())
         })();
         fs::remove_dir_all(&library).ok();
@@ -2255,7 +2329,7 @@ mod tests {
             assert!(renamed.path.ends_with("New title.md"));
             assert!(!old_path.exists());
             let links = fs::read_to_string(&links_path).map_err(|error| error.to_string())?;
-            assert!(links.contains("[relative](../Projects/New title.md)"));
+            assert!(links.contains("[relative](../Projects/New%20title.md)"));
             Ok(())
         })();
         fs::remove_dir_all(&library).ok();
